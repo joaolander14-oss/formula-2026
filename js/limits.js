@@ -105,8 +105,8 @@ export function createLimits(track) {
   const paces = [];         // seu ritmo nas últimas passagens limpas (tempo ÷ ideal)
   // o ideal é ajustado ao seu ritmo: sem passagens limpas ainda, supõe 10 % acima
   const pace = () => (paces.length ? clamp([...paces].sort((a, b) => a - b)[paces.length >> 1], 1.03, 1.25) : 1.1);
-  let history, clock, dist, pending, lastS, watching;
-  const reset = () => { history = []; clock = 0; dist = null; pending = null; lastS = null; watching = null; };
+  let history, clock, dist, pending, lastS, watching, hit;
+  const reset = () => { history = []; clock = 0; dist = null; pending = null; lastS = null; watching = null; hit = 0; };
   reset();
 
   // quando o carro passou pela distância d
@@ -139,6 +139,9 @@ export function createLimits(track) {
     if (!history.length || dist > history.at(-1).d + 0.5) history.push({ d: dist, t: clock, v: car.v });
     if (history.length > 6000) history.splice(0, 1000);
     if (inPit) { pending = null; watching = null; return null; }
+    // bateu no muro: a batida já é o castigo, não há vantagem a julgar
+    hit = car.walled ? 3 : Math.max(0, hit - dt);
+    if (hit > 0) { pending = null; watching = null; return null; }
 
     const lap = Math.floor(dist / L) * L, here = dist - lap;
     const section = sections.find(x => here >= x.from && here <= x.to);
@@ -157,7 +160,7 @@ export function createLimits(track) {
       const own = best.get(Math.round(pending.from % L)) ?? 0;
       // referência: o melhor jeito por dentro da pista no seu ritmo, ou o seu melhor limpo se ele for mais folgado
       const reference = Math.max(ideal * pace(), Math.min(own, ideal * 1.25));
-      event = { verdict: true, advantage: time < reference, gain: reference - time, time, reference };
+      event = { verdict: true, advantage: reference - time > 0.1, gain: reference - time, time, reference };
       pending = null; watching = null;
     }
     // passagens limpas viram a sua referência

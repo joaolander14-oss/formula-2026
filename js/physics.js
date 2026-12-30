@@ -65,6 +65,7 @@ export const SAUSAGE = { at: 1.55, halfCar: 0.95 };
 export function stepCar(car, input, track, dt) {
   const { throttle, brake, steer, boost } = input;
   const here = track.samples[car.index];
+  car.walled = false;   // encostou em muro neste passo
 
   car.aeroX = !!(input.aero && here.zone && brake < 0.05);
   car.aero += clamp((car.aeroX ? 1 : 0) - car.aero, -dt * 6, dt * 4);
@@ -210,6 +211,7 @@ export function stepCar(car, input, track, dt) {
       car.x += p.nx * fix; car.z += p.nz * fix;
       const dir = inside ? side : -side;   // para que lado fica a mureta
       crash(car, Math.atan2(p.nx * dir, p.nz * dir), 'onPitWall');
+      car.walled = true;
       car.v *= Math.max(0, 1 - 1.5 * dt);
       loc = locate(track, car.x, car.z, loc.index);
     }
@@ -243,6 +245,9 @@ export function stepCar(car, input, track, dt) {
     const p = track.samples[loc.index], excess = loc.lateral - Math.sign(loc.lateral) * wall;
     car.x -= p.nx * excess; car.z -= p.nz * excess;
     crash(car, Math.atan2(p.nx * Math.sign(loc.lateral), p.nz * Math.sign(loc.lateral)), 'onWall');
+    car.walled = true;
+    // onde o muro vem antes do limite (ruas), bater nele não é sair da pista
+    if (wall <= track.width / 2 + ramp.kerbW + 0.05) car.offTrack = false;
     car.v *= Math.max(0, 1 - 2.5 * dt);
   } else if (Math.abs(loc.lateral) < wall - 0.4) car.onWall = false;
 
