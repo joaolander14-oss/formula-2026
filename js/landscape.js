@@ -506,6 +506,60 @@ export function buildLandscape(def, scene, track, ground, terrain) {
       mountains(34, { from: 620, to: 780, high: [90, 170], tints: [0x35573a, 0x41633f, 0x4d6a45], snow: false });
       mountains(30, { from: 900, to: 1150, high: [220, 380], tints: [0x6d7b84, 0x7d8a92, 0x5f6d78], snow: true });
     },
+
+    // Itália (Monza): o parque real, com mata fechada, a velha pista inclinada, casarões e os tifosi de vermelho
+    italy() {
+      // o oval antigo: concreto inclinado, mais alto na borda de fora
+      const banks = def.banking ?? [];
+      const all = banks.flat(), mx = all.reduce((a, p) => a + p[0], 0) / (all.length || 1), mz = all.reduce((a, p) => a + p[1], 0) / (all.length || 1);
+      const concrete = mat(0x9b978d, { side: THREE.DoubleSide, roughness: 0.95 });
+      for (const line of banks) {
+        const pos = [], index = [];
+        const curved = line.length > 3;
+        line.forEach(([x, z], i) => {
+          const [ax, az] = line[Math.max(0, i - 1)], [bx, bz] = line[Math.min(line.length - 1, i + 1)];
+          const len = Math.hypot(bx - ax, bz - az) || 1;
+          let nx = -(bz - az) / len, nz = (bx - ax) / len;
+          if (nx * (x - mx) + nz * (z - mz) < 0) { nx = -nx; nz = -nz; }   // para fora do oval
+          const near = road(x, z) < edge + 12;   // por cima da pista atual não se desenha
+          const y = height(x, z) + 0.3;
+          pos.push(x - nx * 5, y, z - nz * 5, x + nx * 5, y + (curved ? 5.5 : 0.1), z + nz * 5);
+          if (i && !near && road(...line[i - 1]) >= edge + 12) {
+            const k = i * 2;
+            index.push(k - 2, k - 1, k, k - 1, k + 1, k);
+          }
+          if (i % 3 === 0) water.push([x, z, 11]);
+        });
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.setIndex(index);
+        g.computeVertexNormals();
+        single(g, concrete, { x: 0, y: 0, z: 0 });
+      }
+      // o parque: carvalhos, plátanos e tílias bem juntos
+      broadleaf(scatter(3400, { gap: 7, size: 3, margin: 380 }), [0x35682a, 0x447a30, 0x598a38, 0x2c5726]);
+      const pines = paint(scatter(260, { gap: 9, size: 3 }), [0x3d5f2e, 0x4d6f36], [0.8, 1.4]);
+      many(cyl(0.2, 0.34, 5.5, 6, 0, 2.75, 0), mat(0x7a5a3c), pines.map(o => ({ ...o, color: 0x8a6a48 })));
+      many(new THREE.SphereGeometry(3.2, 10, 6).scale(1, 0.42, 1).translate(0, 6, 0), leaf(), pines, { small: false });
+      const cypress = paint(scatter(220, { gap: 7, size: 2, margin: 200 }), [0x23462a, 0x2f5533], [0.8, 1.4]);
+      many(merge([cyl(0.15, 0.2, 1, 5, 0, 0.5, 0), new THREE.SphereGeometry(0.9, 8, 10).scale(1, 4.2, 1).translate(0, 4.4, 0)]), leaf(), cypress, { small: false });
+      bushes(1600, [0x3f6b2c, 0x547c34, 0x2f5a28], { gap: 4 });
+      tufts(3600, [0x6f9a3c, 0x86aa48, 0x5c8a34], { gap: 3, size: 0.5 });
+      flowers(300, [0xffffff, 0xe8473f, 0xffe04a]);
+      many(bushShape, leaf(), verge([0x3f6b2c, 0x547c34, 0x2f5a28]));
+      // tifosi: barracas e bandeirões vermelhos
+      const tents = paint(scatter(140, { gap: 12, size: 3, margin: 80 }), [0xd40000, 0xd40000, 0xb30000, 0xffd800, 0xffffff], [0.8, 1.2]);
+      many(new THREE.ConeGeometry(2, 1.9, 4).translate(0, 0.95, 0), mat(), tents);
+      const banners = scatter(160, { gap: 2.5, size: 1, margin: 40, far: 40 });
+      many(box(0.1, 4, 0.1, 0, 2, 0), mat(0xd4d7dc), banners);
+      many(box(0.08, 1.5, 2.2, 0, 3.4, 1.15), mat(), paint(banners, [0xd40000, 0xd40000, 0xffd800], [1, 1]));
+      // casarões lombardos
+      const houses = scatter(24, { gap: 50, size: 12, margin: 380 });
+      many(box(14, 7, 9, 0, 3.5, 0), mat(), houses.map(o => ({ ...o, color: pick([0xe8c48a, 0xd99a6c, 0xf0e2c4]) })), { small: false });
+      many(new THREE.CylinderGeometry(0.01, 6.6, 3, 4).rotateY(Math.PI / 4).scale(1.55, 1, 1.05).translate(0, 8.5, 0), mat(0xa8482e), houses, { small: false });
+      flagLine([0x009246, 0xffffff, 0xce2b37], true);
+      mountains(34, { from: 750, to: 950, high: [35, 75], tints: [0x35573a, 0x41633f, 0x4d6a45], snow: false });
+    },
   };
 
   // bandeiras do país atrás dos muros

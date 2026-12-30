@@ -104,6 +104,18 @@ export function buildTrack(def = TRACK, spacing = 4) {
     if (Math.abs(relative(p.s, length)) < PIT.limitEnd + 10) p.kerbW = Math.min(p.kerbW, 1.2);
     p.kerbW = Math.min(p.kerbW, def.kerbMax ?? 9);
   }
+  // zebras salsicha: do lado de dentro das chicanes marcadas na pista (sausage = lado, direita +)
+  for (const p of samples) p.sausage = 0;
+  for (const [at, half] of def.sausages ?? []) {
+    samples.forEach((p, i) => {
+      if (Math.abs(p.s - at) > half || Math.abs(p.curv) < 1 / 80) return;
+      const a = samples[(i - 1 + count) % count], b = samples[(i + 1) % count];
+      p.sausage = Math.sign((b.tx - a.tx) * p.nx + (b.tz - a.tz) * p.nz);
+      // zebra baixa e curta antes dela, para o corte cair em cima
+      p.kerbW = Math.min(p.kerbW || 1.3, 1.3);
+      p.kerb = Math.min(p.kerb || 0.04, 0.06);
+    });
+  }
   // zonas de asa ativa (modo X): trechos quase retos com mais de 200 m
   const straight = samples.map(p => Math.abs(p.curv) < 1 / 330);
   const zones = [];

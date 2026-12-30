@@ -1,4 +1,5 @@
 // Cenário com malha detalhada: árvores, arquibancada, boxes, mecânicos, pneus de proteção, grades e zebras.
+import { SAUSAGE } from './physics.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TEAMS } from './config.js';
@@ -180,6 +181,17 @@ function trackside(scene, track, w, wall) {
       }
     }
   }
+  // zebras salsicha: gomos amarelos arredondados, altos, atrás da zebra de dentro
+  const sausages = [];
+  for (let i = 0; i < S.length; i++) {
+    const p = S[i];
+    if (!p.sausage) continue;
+    for (let k = 0; k < 2; k++) {
+      const d = (w + SAUSAGE.at) * p.sausage, f = k * track.step / 2;
+      sausages.push({ x: p.x + p.nx * d + p.tx * f, y: 0.04 + p.kerbW * Math.tan(p.kerb), z: p.z + p.nz * d + p.tz * f, turn: p.heading });
+    }
+  }
+  if (sausages.length) instances(scene, new THREE.CapsuleGeometry(0.24, 1.3, 4, 10).rotateX(Math.PI / 2).scale(1, 0.75, 1), mat(0xffd000, { roughness: 0.5 }), sausages);
   const steel = mat(0x8b929e, { metalness: 0.6, roughness: 0.45 });
   instances(scene, merge([cyl(0.05, 0.06, 2, 8, 0, 1, 0), box(0.04, 0.04, 0.5, 0, 2, 0)]), steel, posts);
   const wire = instances(scene, box(0.015, 0.015, 1), steel, wires);

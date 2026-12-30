@@ -40,7 +40,7 @@ export function createCar(track, offset = -30) {
   const i = (Math.round(offset / track.step) % n + n) % n;
   const p = track.samples[i];
   return {
-    x: p.x, z: p.z, y: p.y, heading: p.heading, course: p.heading, slip: 0, pitch: Math.atan(p.slope), roll: 0, push: 0, kerb: 0, rumble: 0, water: 0, v: 0, steer: 0, yawRate: 0,
+    x: p.x, z: p.z, y: p.y, heading: p.heading, course: p.heading, slip: 0, pitch: Math.atan(p.slope), roll: 0, push: 0, kerb: 0, rumble: 0, air: 0, lift: 0, onSausage: false, sausageHits: 0, water: 0, v: 0, steer: 0, yawRate: 0,
     battery: CAR.battery, aeroX: false, aero: 0, power: 0, gear: 1, rpm: 4000,
     mode: 1, overtakeReady: true, overtake: 0,
     tyre: createTyre(), raceLaps: 10, pit: null,
@@ -57,6 +57,9 @@ function crash(car, direction, key) {
   }
   car[key] = true;
 }
+
+// zebra salsicha: distância do meio dela até a borda do asfalto, e meia largura do carro
+export const SAUSAGE = { at: 1.55, halfCar: 0.95 };
 
 // input: { throttle 0..1, brake 0..1, steer -1..1 (direita +), boost, aero (pedido de modo X) }
 export function stepCar(car, input, track, dt) {
@@ -77,7 +80,8 @@ export function stepCar(car, input, track, dt) {
   // no fundo do vale o carro é esmagado contra o chão, na crista ele fica leve
   const weight = G + clamp(car.v * car.v * here.vcurv, -4, 6);
   // surfaceGrip: pista já gasta pelos pneus que passaram ali
-  const grip = CAR.mu * surface * (fx?.grip ?? 1) * (car.surfaceGrip ?? 1) * paint * gripFactor(car.tyre, water, car.v) * (weight + q * ClA / CAR.mass);   // m/s² disponíveis
+  // no ar (depois da zebra salsicha) o pneu quase não segura
+  const grip = (car.air > 0.03 ? 0.25 : 1) * CAR.mu * surface * (fx?.grip ?? 1) * (car.surfaceGrip ?? 1) * paint * gripFactor(car.tyre, water, car.v) * (weight + q * ClA / CAR.mass);   // m/s² disponíveis
 
   // energia elétrica
   const mode = ERS_MODES[car.mode];
@@ -175,6 +179,23 @@ export function stepCar(car, input, track, dt) {
   car.z -= ramp.nz * side * car.push * dt;
   car.rumble = car.kerb * clamp(car.v / 30, 0, 1);
 
+  // zebra salsicha: a roda de dentro bate, o carro pula, perde velocidade e aderência
+  const over = ramp.sausage !== 0 && car.lateral * ramp.sausage + SAUSAGE.halfCar > track.width / 2 + SAUSAGE.at
+    && car.lateral * ramp.sausage < track.width / 2 + SAUSAGE.at + 2.2;
+  if (over && !car.onSausage && car.air <= 0 && car.v > 8) {
+    car.lift = clamp(car.v * 0.05, 0.7, 2.4);
+    car.v *= 0.9;
+    car.heading += ramp.sausage * clamp(car.v / 60, 0.2, 1) * 0.035;   // a traseira chacoalha
+    car.sausageHits++;
+  }
+  car.onSausage = over;
+  if (car.air > 0 || car.lift > 0) {
+    car.lift -= G * dt;
+    car.air = Math.max(0, car.air + car.lift * dt);
+    if (car.air === 0) car.lift = 0;
+  }
+  if (over || car.air > 0) car.rumble = 1;
+
   let loc = locate(track, car.x, car.z, car.index);
   // mureta dos boxes: não dá para atravessar, nem de um lado nem do outro
   const rel = relative(loc.s, track.length);
@@ -203,7 +224,8 @@ export function stepCar(car, input, track, dt) {
   car.offTrack = !pitting && Math.abs(loc.lateral) > track.width / 2 + ramp.kerbW;
   car.y = heightAt(track, loc.s) + (on ? clamp(Math.abs(loc.lateral) - track.width / 2 + 0.4, 0, ramp.kerbW) * Math.tan(ramp.kerb) * 0.85 : 0);
   const here2 = track.samples[loc.index];
-  car.pitch = Math.atan(here2.slope * Math.cos(car.heading - here2.heading));
+  car.y += car.air;
+  car.pitch = Math.atan(here2.slope * Math.cos(car.heading - here2.heading)) + clamp(car.lift * 0.03, -0.05, 0.07);
   car.roll = -side * car.kerb * ramp.kerb * 0.5;
 
   // pneus: esquentam e gastam conforme o quanto são exigidos

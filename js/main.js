@@ -195,6 +195,7 @@ const debris = createDebris(scene);
 let team = TEAMS[0], mesh, car, timer;
 let pitRequest = false, nextCompound = 'hard', stops = 0;
 let ersMode = 1, overtakeAsked = false;
+let sausageSeen = 0;
 let state = 'menu', countdown = 0, camMode = 0, aeroOn = false, accumulator = 0;
 
 function setTeam(t) {
@@ -241,6 +242,10 @@ function wear(input, dt) {
   car.throttleInput = car.pedals?.throttle ?? input.throttle;
   stepThermal(car.thermal, car, dt);
   const d = car.damage;
+  if (car.sausageHits !== sausageSeen) {
+    if (car.sausageHits > sausageSeen) { hud.say('ZEBRA SALSICHA · CARRO NO AR', 'warn', 1.4); sound?.sfx.play('crash', 0.25, 0.3); }
+    sausageSeen = car.sausageHits;
+  }
   if (car.impact) {
     const force = Math.min(1, car.impact.speed / 30);
     if (car.impact.speed > 6) sound?.sfx.play('crash', force, 0.3);
