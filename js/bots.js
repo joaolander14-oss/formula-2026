@@ -104,7 +104,8 @@ export function createSession(track, profile, opts) {
     session.entries.push(e);
   });
   // um ou outro adversário roda durante a corrida (é o que levanta a bandeira amarela)
-  session.incidents = race && opts.laps >= 3 ? [0.3, 0.7].map(f => f * opts.laps * track.length / 60 + session.rnd() * 20) : [];
+  session.incidents = !race ? [0.2, 0.5, 0.75].map(f => f * opts.duration + session.rnd() * 10)
+    : opts.laps >= 3 ? [0.3, 0.7].map(f => f * opts.laps * track.length / 60 + session.rnd() * 20) : [];
   session.profile = profile;
   return session;
 }
@@ -204,7 +205,7 @@ export function stepSession(session, track, dt, car = null) {
       : Math.max(target, e.v - 55 * dt);
     let lat = e.offset;
     if (session.clock < e.trouble) { target = 5; lat = e.side * limit; }   // rodou: quase para, no canto da pista
-    else if (session.race && session.entries.some(o => o !== e && session.clock < o.trouble && ((o.s - e.s) % L + L) % L < 220)) target *= 0.8;   // amarela
+    else if (session.entries.some(o => o !== e && session.clock < o.trouble && ((o.s - e.s) % L + L) % L < 220)) target *= 0.8;   // amarela
     if (session.race && !(session.clock < e.trouble)) {
       const { car: o, gap } = carAhead(session, track, e);
       if (o && gap < 22) {

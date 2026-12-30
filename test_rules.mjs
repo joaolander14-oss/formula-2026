@@ -21,8 +21,12 @@ assert.equal(r.penalty, 15);
 
 const quali = createRules(), q = base({ race: false });
 q.car.offTrack = true;
-assert.match(run(quali, q, 1)[0].text, /VOLTA ANULADA/);
-assert(quali.warnings === 0 && quali.penalty === 0);
+const out = () => { q.car.offTrack = true; const a = run(quali, q, 1); q.car.offTrack = false; run(quali, q, 2); return a[0]; };
+assert.match(out().text, /^AVISO 1\/3 · LIMITE DE PISTA · VOLTA ANULADA/);
+out();
+assert.match(out().text, /PRETA E BRANCA/);
+assert.match(out().text, /NA CORRIDA SERIA \+5 s/);
+assert(quali.warnings === 4 && quali.penalty === 0);
 
 const p = createRules();
 assert.equal(speeding(p, true).penalty, undefined);

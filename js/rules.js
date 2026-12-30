@@ -16,8 +16,8 @@ export const createRules = () => ({
   time: 0, off: 0, on: 9, counted: false, green: 0, black: 0, ignored: 0, wasYellow: false, near: new Map(), debt: null,
 });
 
-// um aviso; passando do limite vira tempo somado (só na corrida)
-export function strike(r, reason) {
+// um aviso em qualquer sessão; passando do limite vira tempo somado, que só conta na corrida
+export function strike(r, reason, race = true) {
   r.warnings++;
   if (r.warnings < LIMIT) return { text: `AVISO ${r.warnings}/${LIMIT} · ${reason}`, kind: 'warn', seconds: 4 };
   if (r.warnings === LIMIT) {
@@ -25,14 +25,15 @@ export function strike(r, reason) {
     return { text: `BANDEIRA PRETA E BRANCA · ${reason} · ÚLTIMO AVISO`, kind: 'warn', seconds: 5 };
   }
   const penalty = r.warnings === LIMIT + 1 ? 5 : 10;
+  if (!race) return { text: `AVISO EXTRA · ${reason} · NA CORRIDA SERIA +${penalty} s`, kind: 'warn', seconds: 5 };
   r.penalty += penalty;
   return { text: `+${penalty} s DE PUNIÇÃO · ${reason}`, kind: '', seconds: 5, penalty };
 }
 
 // velocidade nos boxes: a primeira vez é só aviso
 export function speeding(r, race) {
-  if (!race) return { text: 'MUITO RÁPIDO NOS BOXES', kind: 'warn', seconds: 4 };
-  if (++r.speeding === 1) return { text: 'AVISO · MUITO RÁPIDO NOS BOXES', kind: 'warn', seconds: 4 };
+  if (++r.speeding > 1 && !race) return { text: 'AVISO · MUITO RÁPIDO NOS BOXES · NA CORRIDA SERIA +5 s', kind: 'warn', seconds: 4 };
+  if (r.speeding === 1) return { text: 'AVISO · MUITO RÁPIDO NOS BOXES', kind: 'warn', seconds: 4 };
   r.penalty += 5;
   return { text: '+5 s DE PUNIÇÃO · VELOCIDADE NOS BOXES', kind: '', seconds: 4, penalty: 5 };
 }
@@ -56,8 +57,8 @@ export function stepRules(r, ctx, dt) {
     r.on = 0;
     if (!r.counted && r.off > 0.12 && car.v > 8) {
       r.counted = true;
-      if (race) events.push(strike(r, 'LIMITE DE PISTA'));
-      else if (ctx.lap > 0) events.push({ text: 'LIMITE DE PISTA · VOLTA ANULADA', kind: 'warn', seconds: 3 });
+      const voided = !race && ctx.lap > 0;   // no treino e na classificação a volta também não vale
+      events.push(strike(r, voided ? 'LIMITE DE PISTA · VOLTA ANULADA' : 'LIMITE DE PISTA', race));
     }
   } else {
     r.off = 0;
@@ -83,7 +84,7 @@ export function stepRules(r, ctx, dt) {
   for (const o of ctx.others) {
     const d = ahead(car.s, o.s, length), before = r.near.get(o.id);
     r.near.set(o.id, d);
-    if (!race || !yellow || car.inPit || o.done || o.pit || o.v < 28 || before === undefined) continue;
+    if (!yellow || car.inPit || o.done || o.pit || o.v < 28 || before === undefined) continue;
     if (!r.debt && before > 0 && before < 25 && d <= 0 && d > -25) {
       r.debt = { id: o.id, left: 10 };
       events.push({ text: 'ULTRAPASSOU NA AMARELA · DEVOLVA A POSIÇÃO', kind: 'warn', seconds: 5 });
@@ -98,14 +99,16 @@ export function stepRules(r, ctx, dt) {
       events.push({ text: 'POSIÇÃO DEVOLVIDA', kind: 'good', seconds: 2.5 });
     } else if (r.debt.left <= 0) {
       r.debt = null;
-      r.penalty += 5;
-      events.push({ text: '+5 s DE PUNIÇÃO · ULTRAPASSAGEM NA AMARELA', kind: '', seconds: 5, penalty: 5 });
+      if (race) {
+        r.penalty += 5;
+        events.push({ text: '+5 s DE PUNIÇÃO · ULTRAPASSAGEM NA AMARELA', kind: '', seconds: 5, penalty: 5 });
+      } else events.push(strike(r, 'ULTRAPASSAGEM NA AMARELA', false));
     }
   }
 
   // azul ignorada por muito tempo também conta aviso
-  r.ignored = blue && race ? r.ignored + dt : 0;
-  if (r.ignored > 12) { r.ignored = 0; events.push(strike(r, 'IGNOROU A BANDEIRA AZUL')); }
+  r.ignored = blue ? r.ignored + dt : 0;
+  if (r.ignored > 12) { r.ignored = 0; events.push(strike(r, 'IGNOROU A BANDEIRA AZUL', race)); }
 
   if (r.wasYellow && !yellow) r.green = 3;
   if (r.time === dt) r.green = 3;
