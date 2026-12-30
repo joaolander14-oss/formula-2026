@@ -452,7 +452,90 @@ export function buildLandscape(def, scene, track, ground, terrain) {
         single([box(34, h, 28, 0, h / 2, 0), cyl(18, 20, h, 14, 0, h / 2, 0), box(30, h, 30, 0, h / 2, 0), cyl(13, 24, h, 4, 0, h / 2, 0)][i], glass, p);
       }
     },
+
+    // Bélgica (Spa): a floresta fechada das Ardenas, neblina nos vales, acampamento de torcedores e um chalé ou outro
+    belgium() {
+      // abetos em três andares; a mata é densa e sobe os morros
+      const fir = merge([cone(2.6, 4, 7, 0, 3.6, 0), cone(2, 3.6, 7, 0, 5.6, 0), cone(1.3, 3, 7, 0, 7.4, 0)]);
+      const firs = paint(scatter(5200, { gap: 7, size: 2, margin: 420 }), [0x1f4a2c, 0x255634, 0x1a3d27, 0x2e5f38], [0.9, 1.9]);
+      many(cyl(0.25, 0.4, 2.4, 5, 0, 1.2, 0), mat(0x5a4330), firs.map(o => ({ ...o, color: 0x7a6248 })));
+      many(fir, leaf(), firs, { small: false });
+      const oaks = paint(scatter(700, { gap: 9, size: 3, margin: 300 }), [0x3f7030, 0x517f38, 0x6a8a3a], [0.9, 1.5]);
+      many(cyl(0.25, 0.4, 3, 6, 0, 1.5, 0), mat(0x6b5540), oaks.map(o => ({ ...o, color: 0x8a7258 })));
+      many(merge([ball(2.2, 0, 4.4, 0, 1), ball(1.6, 1.4, 3.8, 0.4, 1), ball(1.5, -1.3, 4, -0.5, 1)]), leaf(), oaks, { small: false });
+      bushes(2200, [0x35602c, 0x467234, 0x5b7a36], { gap: 4 });
+      tufts(3800, [0x5f8a3c, 0x76994a, 0x4d7a34], { gap: 3, size: 0.5 });
+      flowers(260, [0xffffff, 0xffe04a, 0x8f7ae8]);
+      many(bushShape, leaf(), verge([0x35602c, 0x467234, 0x5b7a36]));
+      // barracas e motorhomes dos torcedores nas clareiras
+      const tents = paint(scatter(130, { gap: 14, size: 3, margin: 90 }), [0xff8a1f, 0x2f7fe0, 0xe23b3b, 0xf2f2f2, 0x35b35a, 0xffd23f], [0.8, 1.2]);
+      many(new THREE.ConeGeometry(2, 1.8, 4).translate(0, 0.9, 0), mat(), tents);
+      const vans = scatter(45, { gap: 16, size: 4, margin: 100 });
+      many(merge([box(2.4, 2.2, 5.6, 0, 1.6, 0), box(2.3, 1.4, 1.6, 0, 1.2, 3.5)]), mat(), vans.map(o => ({ ...o, color: pick([0xf4f4f4, 0xd9dde2, 0xc9b79c]) })));
+      // casas de pedra com telhado de ardósia
+      const houses = scatter(26, { gap: 45, size: 12, margin: 320 });
+      many(box(10, 6, 8, 0, 3, 0), mat(), houses.map(o => ({ ...o, color: pick([0x9a8f82, 0xb7ab9a, 0x8c6f5e]) })), { small: false });
+      many(new THREE.ConeGeometry(7.4, 4, 4).rotateY(Math.PI / 4).scale(1, 1, 0.8).translate(0, 8, 0), mat(0x3a4048), houses, { small: false });
+      flagLine([0x141414, 0xfdda24, 0xef3340], true);
+      mountains(46, { from: 650, to: 900, high: [60, 130], tints: [0x23442e, 0x2b5036, 0x34583c], snow: false });
+    },
+
+    // Áustria (Spielberg): pasto alpino, pinheiros, chalés, vacas, fardos de feno e montanhas com neve
+    austria() {
+      const fir = merge([cone(2.4, 4.2, 7, 0, 3.6, 0), cone(1.7, 3.6, 7, 0, 5.8, 0), cone(1, 2.6, 7, 0, 7.6, 0)]);
+      const firs = paint(scatter(2100, { gap: 12, size: 2, margin: 430, near: 45 }), [0x274f2e, 0x31603a, 0x1f4228], [0.9, 1.7]);
+      many(cyl(0.25, 0.4, 2.4, 5, 0, 1.2, 0), mat(0x5a4330), firs.map(o => ({ ...o, color: 0x7a6248 })));
+      many(fir, leaf(), firs, { small: false });
+      bushes(900, [0x4f7a34, 0x628a3c], { gap: 6 });
+      tufts(5200, [0x76a845, 0x8ab850, 0x63963c], { gap: 3, size: 0.5 });
+      flowers(900, [0xffffff, 0xffe04a, 0xe8473f, 0x9a6fd0]);
+      // vacas malhadas e fardos de feno
+      const cows = scatter(70, { gap: 16, size: 3, margin: 160 });
+      many(merge([box(0.9, 0.9, 1.8, 0, 1.1, 0), box(0.55, 0.55, 0.6, 0, 1.45, 1.15), ...[[-0.3, -0.65], [0.3, -0.65], [-0.3, 0.65], [0.3, 0.65]].map(([x, z]) => box(0.16, 0.7, 0.16, x, 0.35, z))]), mat(), cows.map(o => ({ ...o, color: pick([0xf2efe8, 0x8a5a38, 0xc9a071, 0x3a2f28]) })));
+      many(new THREE.CylinderGeometry(0.8, 0.8, 1.4, 12).rotateZ(Math.PI / 2).translate(0, 0.8, 0), mat(0xffffff), paint(scatter(90, { gap: 9, size: 2 }), [0xd9bd6a, 0xcbab55], [0.9, 1.2]));
+      // chalés: parede clara, andar de madeira e telhado largo
+      const chalets = scatter(38, { gap: 34, size: 11, margin: 340 });
+      many(box(9, 3, 7, 0, 1.5, 0), mat(), chalets.map(o => ({ ...o, color: 0xf1e9da })), { small: false });
+      many(merge([box(9.4, 2.6, 7.4, 0, 4.3, 0), box(10.4, 0.25, 8.4, 0, 3.2, 0)]), mat(), chalets.map(o => ({ ...o, color: 0x7a4f30 })), { small: false });
+      many(new THREE.CylinderGeometry(0.01, 4.9, 2.8, 4).rotateY(Math.PI / 4).scale(1.55, 1, 1.2).translate(0, 7, 0), mat(0x5a2f24), chalets, { small: false });
+      // a igreja do vilarejo
+      const spot = far(1.9, 330);
+      single(merge([box(10, 8, 18, 0, 4, 0), box(6, 18, 6, 0, 9, 11)]), mat(0xf0eadc), spot);
+      single(cone(4.6, 11, 4, 0, 23.5, 11).rotateY(0), mat(0x7a2f28), spot);
+      flagLine([0xc8102e, 0xffffff, 0xc8102e], false);
+      mountains(34, { from: 620, to: 780, high: [90, 170], tints: [0x35573a, 0x41633f, 0x4d6a45], snow: false });
+      mountains(30, { from: 900, to: 1150, high: [220, 380], tints: [0x6d7b84, 0x7d8a92, 0x5f6d78], snow: true });
+    },
   };
+
+  // bandeiras do país atrás dos muros
+  function flagLine(stripes, vertical) {
+    const poleList = [], cloth = [];
+    for (let i = 0; i < S.length; i += 26) {
+      const p = S[i], x = p.x + p.nx * (edge + 3), z = p.z + p.nz * (edge + 3);
+      if (!free(x, z, 1.5, 1)) continue;
+      const y = height(x, z);
+      poleList.push({ x, y: y + 4, z, sx: 0.15, sy: 8, sz: 0.15, color: 0xd4d7dc });
+      stripes.forEach((c, k) => {
+        const along = vertical ? 0.55 + k * 0.85 : 1.3, up = vertical ? 7 : 7.55 - k * 0.55;
+        cloth.push({ x: x + p.tx * along, y: y + up, z: z + p.tz * along, h: p.heading, sx: 0.08, sy: vertical ? 1.6 : 0.55, sz: vertical ? 0.85 : 2.6, color: c });
+      });
+    }
+    many(unit, mat(), poleList);
+    many(unit, mat(), cloth);
+  }
+  // cadeia de montanhas em volta, com o pico branco nas mais altas
+  function mountains(count, { from, to, high, tints, snow }) {
+    const list = [];
+    for (let i = 0; i < count; i++) {
+      const p = far(i / count * Math.PI * 2 + rnd() * 0.12, between(from, to)), h = between(...high);
+      list.push({ ...p, y: p.y - 12, sx: h * between(1.2, 1.9), sy: h, sz: h * between(1.2, 1.9), h: rnd() * 6.3, color: pick(tints) });
+    }
+    // sem neve são morros arredondados; com neve, picos
+    const shape = snow ? new THREE.ConeGeometry(1, 1, 7).translate(0, 0.5, 0) : new THREE.SphereGeometry(1, 11, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+    many(shape, mat(0xffffff, { flatShading: true }), list, { small: false });
+    if (snow) many(new THREE.ConeGeometry(0.37, 0.36, 7).translate(0, 0.83, 0), mat(0xf4f7fb, { flatShading: true }), list.map(o => ({ ...o, color: 0xffffff })), { small: false });
+  }
 
   return {
     build(name, town) { themes[name]?.(town); },

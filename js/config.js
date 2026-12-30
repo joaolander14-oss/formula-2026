@@ -64,8 +64,10 @@ import { SILVERSTONE } from './silverstone.js';
 import { JEDDAH } from './jeddah.js';
 import { SHANGHAI } from './shanghai.js';
 import { MADRID } from './madrid.js';
+import { SPA } from './spa.js';
+import { SPIELBERG } from './spielberg.js';
 
-export const TRACKS = { interlagos: INTERLAGOS, monaco: MONACO, silverstone: SILVERSTONE, jeddah: JEDDAH, china: SHANGHAI, spain: MADRID };
+export const TRACKS = { interlagos: INTERLAGOS, monaco: MONACO, silverstone: SILVERSTONE, jeddah: JEDDAH, china: SHANGHAI, spain: MADRID, belgium: SPA, austria: SPIELBERG };
 // a pista escolhida vale para o jogo inteiro (trocar recarrega a página); no Node: PISTA=monaco
 const node = typeof process !== 'undefined' && !!process.versions?.node;
 const chosen = node ? process.env.PISTA : globalThis.localStorage?.getItem('f1_2026_track');
