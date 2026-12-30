@@ -28,6 +28,8 @@ import { createThermal, stepThermal } from './thermal.js';
 import { createDamage, applyImpact, applyMelted, effects as damageEffects, broken, isDamaged } from './damage.js';
 import { createDebris } from './debris.js';
 import { createHud } from './hud.js';
+import { createRules, stepRules, speeding, FLAGS, LIMIT } from './rules.js';
+import { createFlagPanels } from './flags.js';
 import { createLink, createRival, receive, stepRival, snapshot, progress, bump, cleanCode, SEND_EVERY } from './online.js';
 import { createGuides } from './guides.js';
 import { speedProfile, createSession, stepSession, standings, fastForward } from './bots.js';
@@ -184,6 +186,8 @@ const mirrors = createMirrors(renderer, scene);
 const thermalPanel = createThermalPanel($('temps'));
 const hud = createHud();
 const guides = createGuides(scene, track);
+const flagPanels = createFlagPanels(scene, track);
+let rules = createRules();
 $('guide').value = localStorage.getItem('f1_2026_guide') || 'corners';
 $('guide').onchange = () => localStorage.setItem('f1_2026_guide', $('guide').value);
 const playerBox = () => boxPosition(session ? weekend.drivers[weekend.playerId].team : TEAMS.indexOf(team));
@@ -204,6 +208,7 @@ function setTeam(t) {
 
 function reset() {
   car = createCar(track);
+  rules = createRules();
   car.visit = createVisit();
   car.manual = $('gearbox').value === 'manual';
   car.mode = ersMode;
@@ -636,6 +641,7 @@ function readInput() {
   input.aero = $('autoaero').checked ? input.throttle > 0.5 : aeroOn;
   input.overtake = overtakeAsked || !!pad?.buttons[3]?.pressed;
   overtakeAsked = false;
+  if (rules.flag === 'yellow') input.overtake = false;   // sem ultrapassagem na amarela
   return input;
 }
 
@@ -804,9 +810,7 @@ function pitVisit(dt) {
   }
   if (event === 'arrive') hud.say('PARADO NO BOX · TROCANDO', 'warn', visit.timer);
   if (event === 'speeding') {
-    const me = session?.race ? session.entries.find(e => e.player) : race;
-    if (me) me.penalty += 5;
-    hud.say(me ? 'MUITO RÁPIDO NOS BOXES · +5 s' : 'MUITO RÁPIDO NOS BOXES', '', 4);
+    announce(speeding(rules, !!(session?.race || race)));
   }
   if (event !== 'done') return;
   car.damage = createDamage();
@@ -843,6 +847,40 @@ function drive(raw, dt) {
   if (!car.offTrack) surface.mark(car.s, car.lateral, 0.07 + 0.25 * input.brake + (car.sliding ? 0.45 : 0), car.v * dt);
   pitVisit(dt);
 }
+// direção de prova: avisos, punições e bandeiras
+function announce(e) {
+  if (e.penalty) {
+    const me = session?.race ? session.entries.find(x => x.player) : race;
+    if (me) me.penalty += e.penalty;
+  }
+  hud.say(e.text, e.kind, e.seconds);
+  sound?.blip({ freq: e.penalty ? 220 : 520, type: 'square', volume: 0.12, length: 0.22 });
+}
+function control(dt) {
+  const L = track.length;
+  const rival = race && !race.gone && race.rival.seen ? race.rival : null;
+  const others = session ? session.entries.filter(e => !e.player).map(e => ({ id: e.id, s: e.s, v: e.v, dist: e.dist, pit: !!e.pit, done: e.done }))
+    : rival ? [{ id: 'rival', s: rival.s, v: rival.v, dist: progress(rival.lap, rival.s, L), pit: rival.pit }] : [];
+  const me = session?.entries.find(e => e.player);
+  const finishing = session ? (session.race ? session.winnerLaps !== null : session.clock >= session.duration)
+    : !!race && race.rivalTime !== null && race.time === null;
+  for (const e of stepRules(rules, {
+    race: !!(session?.race || race), length: L, lap: timer.lap, car, others, dist: me ? me.dist : progress(timer.lap, car.s, L), finishing, wet: water > 0,
+  }, dt)) announce(e);
+}
+function showFlag(racing) {
+  const flag = racing ? rules.flag : null;
+  $('flag').hidden = !flag;
+  if (flag) {
+    $('flagcloth').className = flag;
+    $('flagname').textContent = FLAGS[flag].name;
+  }
+  const count = rules.warnings ? `AVISOS ${Math.min(rules.warnings, LIMIT)}/${LIMIT}` : '';
+  $('strikes').textContent = [count, rules.penalty ? `PUNIÇÃO +${rules.penalty} s` : ''].filter(Boolean).join(' · ');
+  $('strikes').hidden = !$('strikes').textContent;
+  flagPanels.update(flag, car.s);
+}
+
 function simulate(input, seconds) {
   accumulator += seconds;
   while (accumulator >= STEP && state === 'drive') {
@@ -851,6 +889,7 @@ function simulate(input, seconds) {
     wear(input, STEP);
     const best = timer.best;
     stepTimer(timer, car, track, STEP);
+    control(STEP);
     if (race) onlineStep(STEP);
     if (!session) {
       if (timer.best !== best) localStorage.setItem(BEST_KEY, timer.best);
@@ -904,6 +943,7 @@ function tick(dt, real = dt) {
     grip: gripFactor(car.tyre, water) * (car.damageFx?.grip ?? 1), box: playerBox(), showBox: racing && nearPit,
   });
   debris.update(dt);
+  showFlag(racing);
   effects.volume.floor = car.y;
   rain.update(dt, camera.position, Math.sin(car.heading) * car.v, Math.cos(car.heading) * car.v);
   emitParticles(dt);

@@ -103,6 +103,8 @@ export function createSession(track, profile, opts) {
     pose(e, track);
     session.entries.push(e);
   });
+  // um ou outro adversário roda durante a corrida (é o que levanta a bandeira amarela)
+  session.incidents = race && opts.laps >= 3 ? [0.3, 0.7].map(f => f * opts.laps * track.length / 60 + session.rnd() * 20) : [];
   session.profile = profile;
   return session;
 }
@@ -170,6 +172,12 @@ function stepBotStop(session, track, e, dt) {
 export function stepSession(session, track, dt, car = null) {
   session.clock += dt;
   const L = track.length, limit = track.width / 2 - 1.3;
+  if (session.clock > session.incidents?.[0]) {
+    session.incidents.shift();
+    const running = session.entries.filter(e => !e.player && !e.done && !e.pit);
+    const e = running[Math.floor(session.rnd() * running.length)];
+    if (e) { e.trouble = session.clock + 6; e.side = session.rnd() < 0.5 ? -1 : 1; }
+  }
   const me = session.entries.find(e => e.player);
   if (me && car) {
     const before = me.dist;
@@ -195,7 +203,9 @@ export function stepSession(session, track, dt, car = null) {
     let v = e.v < target ? Math.min(target, e.v + accel(e.v, zone, e.otk, track.samples[e.index].slope, gripFactor(e.tyre, session.water)) * e.form ** 2 * dt)
       : Math.max(target, e.v - 55 * dt);
     let lat = e.offset;
-    if (session.race) {
+    if (session.clock < e.trouble) { target = 5; lat = e.side * limit; }   // rodou: quase para, no canto da pista
+    else if (session.race && session.entries.some(o => o !== e && session.clock < o.trouble && ((o.s - e.s) % L + L) % L < 220)) target *= 0.8;   // amarela
+    if (session.race && !(session.clock < e.trouble)) {
       const { car: o, gap } = carAhead(session, track, e);
       if (o && gap < 22) {
         const side = Math.abs(e.lat - o.lat);

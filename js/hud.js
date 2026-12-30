@@ -18,7 +18,7 @@ export function createHud() {
   const leds = [...$('leds').children];
   let trace = [], bestTrace = null, bestTraceTime = Infinity, lap = 0, clock = null;
   let bestSectors = [Infinity, Infinity, Infinity], marks = ['', '', ''], seen = 0;
-  let known = new Set(), banner = null, valid = true;
+  let known = new Set(), banner = null;
 
   const fit = () => $('hud').style.setProperty('--k', clamp(Math.min(innerWidth / 1280, innerHeight / 800), 0.55, 1.3).toFixed(3));
   addEventListener('resize', fit);
@@ -135,8 +135,6 @@ export function createHud() {
   function news(lost, timer) {
     for (const name of lost) if (!known.has(name)) say(`${name.toUpperCase()} QUEBRADO`.replace(/(ASA|RODA) (.*) QUEBRADO/, '$1 $2 QUEBRADA'), '', 4);
     known = new Set(lost);
-    if (valid && !timer.valid) say('LIMITE DE PISTA · VOLTA ANULADA', 'warn');
-    valid = timer.valid;
     if (banner && performance.now() > banner) { $('banner').hidden = true; banner = null; }
   }
 
@@ -144,7 +142,7 @@ export function createHud() {
     say,
     update({ car, timer, input, thermal, lost }) {
       // corrida nova: esquece o que era da volta anterior
-      if (clock !== timer) { clock = timer; lap = 0; trace = []; seen = 0; marks = ['', '', '']; valid = true; known = new Set(); $('banner').hidden = true; }
+      if (clock !== timer) { clock = timer; lap = 0; trace = []; seen = 0; marks = ['', '', '']; known = new Set(); $('banner').hidden = true; }
       news(lost, timer);
       // aviso antes de estourar
       const hot = thermal && WHEELS.find(w => thermal.over[w] > 0.4 && !car.damage?.tyre[w]);

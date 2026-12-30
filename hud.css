@@ -42,6 +42,19 @@
 #banner.good { border-color: #9b35e8; }
 #banner.warn { border-color: #ffd400; }
 
+/* bandeiras e avisos */
+#flag { left: 50%; top: 168px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 6px 14px; font-weight: 700; font-style: italic; font-size: 14px; white-space: nowrap; }
+#flagcloth { width: 44px; height: 28px; border: 1px solid #fff8; transform-origin: left; animation: wave .5s ease-in-out infinite alternate; }
+@keyframes wave { from { transform: skewY(-7deg); } to { transform: skewY(7deg); } }
+#flagcloth.green { background: #19d65a; }
+#flagcloth.yellow { background: #ffd400; }
+#flagcloth.white { background: #fff; }
+#flagcloth.blue { background: #1f6bff; }
+#flagcloth.blackwhite { background: linear-gradient(to bottom right, #111 0 50%, #fff 50%); }
+#flagcloth.slippery { background: repeating-linear-gradient(90deg, #ffd400 0 7px, #e10600 7px 14px); }
+#flagcloth.chequered { background: conic-gradient(#111 25%, #fff 0 50%, #111 0 75%, #fff 0) 0 0 / 14px 14px; }
+#strikes { left: 14px; top: 50%; padding: 5px 12px; font-weight: 700; font-style: italic; font-size: 14px; color: #ffd400; }
+
 /* mapa */
 #side { right: 14px; top: 14px; width: 190px; text-align: center; border-radius: 6px 22px 6px 6px; overflow: hidden; }
 #map { width: 190px; height: 190px; display: block; }
