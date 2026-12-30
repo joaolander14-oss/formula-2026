@@ -1,4 +1,5 @@
 // Som sintetizado (Web Audio), sem arquivos: V6 turbo híbrido, turbo, motor elétrico, pneus, vento.
+import { TEAM_SOUNDS, MODE_VOICES, createSfx, createField } from './sfx.js';
 
 const BASE_RPM = 9000;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -35,7 +36,7 @@ function noiseBuffer(ctx) {
   return buffer;
 }
 
-export function createAudio(ctx) {
+export function createAudio(ctx, teamId = 'aurora') {
   const master = ctx.createGain();
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -14;
@@ -74,13 +75,30 @@ export function createAudio(ctx) {
   shaper.curve = Float32Array.from({ length: 512 }, (_, i) => Math.tanh((i / 255.5 - 1) * 2.2));
   shaper.connect(tone);
   const onGain = gain(shaper), offGain = gain(shaper);
-  const onLoop = loop(engineLoop(ctx, { decay: 0.0016, grit: 0.35, low: 620, high: 1750 }), onGain);
-  const offLoop = loop(engineLoop(ctx, { decay: 0.0028, grit: 0.12, low: 330, high: 900 }), offGain);
+  // o ronco de cada equipe é calculado uma vez e guardado
+  const cache = new Map();
+  const buffers = id => {
+    if (!cache.has(id)) {
+      const v = TEAM_SOUNDS[id] ?? TEAM_SOUNDS.aurora;
+      const make = ([decay, grit, low, high]) => engineLoop(ctx, { decay, grit, low, high });
+      cache.set(id, [make(v.loop), make(v.idle)]);
+    }
+    return cache.get(id);
+  };
+  let voice = TEAM_SOUNDS[teamId] ?? TEAM_SOUNDS.aurora;
+  let [onLoop, offLoop] = buffers(teamId).map((b, i) => loop(b, i ? offGain : onGain));
   const subGain = gain(engine), sub = osc('sawtooth', filter('lowpass', 260, 0.7, subGain));
 
   const noise = noiseBuffer(ctx);
   const turboGain = gain(), turbo = osc('sine', turboGain);
-  const ersGain = gain(), ers = osc('triangle', ersGain);
+  const ersGain = gain(), ers = osc(voice.ers, ersGain);
+  const ersLfo = ctx.createOscillator(), ersDepth = ctx.createGain();
+  ersDepth.gain.value = 0;
+  ersLfo.connect(ersDepth).connect(ers.frequency);
+  ersLfo.start();
+  const limiterGain = gain(), limiterAm = gain(limiterGain, 0.5), limiterLfo = osc('square', limiterAm.gain);
+  limiterLfo.frequency.value = 17;
+  osc('sawtooth', filter('lowpass', 900, 1, limiterAm)).frequency.value = 118;
   const windGain = gain(), wind = filter('bandpass', 700, 0.6, windGain);
   loop(noise, wind);
   const squealGain = gain();
@@ -119,21 +137,29 @@ export function createAudio(ctx) {
 
   // s: { rpm, throttle, v, gear, electric, harvesting, sliding, offTrack, kerb, aeroX }
   function update(s, dt) {
-    const rate = s.rpm / BASE_RPM;
+    const rate = s.rpm / BASE_RPM * voice.tune;
+    const mode = MODE_VOICES[s.mode ?? 1];
     set(onLoop.playbackRate, rate, 0.02);
     set(offLoop.playbackRate, rate, 0.02);
     set(sub.frequency, s.rpm / 40, 0.02);
     set(onGain.gain, 0.12 + 0.55 * s.throttle);
     set(offGain.gain, 0.34 * (1 - s.throttle));
-    set(subGain.gain, 0.08 + 0.1 * s.throttle);
-    set(tone.frequency, 900 + s.rpm * 0.25 + s.throttle * 2800);
+    set(subGain.gain, (0.08 + 0.1 * s.throttle) * voice.sub);
+    set(tone.frequency, (900 + s.rpm * 0.25 + s.throttle * 2800) * voice.cut);
 
     // turbo enche e esvazia devagar
     boostLevel += (s.throttle * clamp((s.rpm - 4500) / 6000, 0, 1) - boostLevel) * Math.min(1, dt * 3);
-    set(turbo.frequency, 1800 + boostLevel * 4200, 0.08);
+    set(turbo.frequency, voice.turbo + boostLevel * 4200, 0.08);
     set(turboGain.gain, boostLevel * 0.025, 0.08);
-    set(ers.frequency, 500 + s.v * 26 + (s.harvesting ? 0 : 350));
-    set(ersGain.gain, s.electric > 0 ? 0.03 * s.electric : s.harvesting ? 0.022 : 0, 0.06);
+    // motor elétrico: cada modo de bateria com o seu timbre, mais forte no boost e na ultrapassagem
+    const wave = s.harvesting ? voice.ers : mode.wave;
+    if (ers.type !== wave) ers.type = wave;
+    const push = s.boosting || s.overtake ? 1.4 : 1, soft = wave === 'square' || wave === 'sawtooth' ? 0.55 : 1;
+    set(ers.frequency, (voice.ersPitch + s.v * 26 + (s.harvesting ? 0 : 350)) * (s.harvesting ? 0.8 : mode.pitch) * (s.overtake ? 1.25 : 1));
+    set(ersLfo.frequency, s.harvesting ? 11 : mode.vibrato + (s.overtake ? 8 : 0));
+    set(ersDepth.gain, s.harvesting ? 70 : mode.depth * push);
+    set(ersGain.gain, (s.electric > 0 ? 0.042 * s.electric * mode.level * push : s.harvesting ? 0.03 : 0) * soft, 0.06);
+    set(limiterGain.gain, s.limiter ? 0.09 : 0, 0.02);
 
     set(windGain.gain, clamp((s.v / 95) ** 2, 0, 1) * 0.3, 0.1);
     set(wind.frequency, 350 + s.v * 9, 0.1);
@@ -149,7 +175,7 @@ export function createAudio(ctx) {
       engine.gain.cancelScheduledValues(t);
       engine.gain.setValueAtTime(0.25, t);
       engine.gain.setTargetAtTime(1, t + 0.04, 0.02);
-      blip({ freq: s.gear > gear ? 900 : 1500, noisy: true, volume: s.gear > gear ? 0.25 : 0.4, length: 0.09, delay: 0.02 });
+      blip({ freq: s.gear > gear ? voice.shift : voice.shift * 1.6, noisy: true, volume: s.gear > gear ? 0.25 : 0.4, length: 0.09, delay: 0.02 });
     }
     gear = s.gear;
     // tirando o pé em alta rotação: válvula do turbo e pipocos
@@ -165,9 +191,42 @@ export function createAudio(ctx) {
     speedBefore = s.v;
   }
 
+  // eventos e ambiente têm saída própria: soam no menu mesmo com o motor calado
+  const extra = gain(comp, 1);
+  const sfx = createSfx(ctx, extra, noise);
+  const field = createField(ctx, extra, noise, id => buffers(id)[0]);
+
+  function setTeam(id) {
+    const next = TEAM_SOUNDS[id] ?? TEAM_SOUNDS.aurora;
+    if (next === voice) return;
+    voice = next;
+    onLoop.stop(); offLoop.stop();
+    [onLoop, offLoop] = buffers(id).map((b, i) => loop(b, i ? offGain : onGain));
+    turbo.type = voice.whistle;
+  }
+  // acelerada no menu para ouvir o motor da equipe
+  function rev(id) {
+    const t = ctx.currentTime, s = ctx.createBufferSource(), g = ctx.createGain(), tune = (TEAM_SOUNDS[id] ?? voice).tune;
+    s.buffer = buffers(id)[0];
+    s.loop = true;
+    s.playbackRate.setValueAtTime(0.55 * tune, t);
+    s.playbackRate.exponentialRampToValueAtTime(1.3 * tune, t + 0.55);
+    s.playbackRate.exponentialRampToValueAtTime(0.6 * tune, t + 1.2);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.exponentialRampToValueAtTime(0.4, t + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 1.25);
+    s.connect(g).connect(extra);
+    s.start(t); s.stop(t + 1.3);
+  }
+
   return {
     update,
     blip,
+    sfx,
+    field,
+    setTeam,
+    rev,
     volume: v => set(master.gain, v, 0.08),
+    extraVolume: v => set(extra.gain, v, 0.05),
   };
 }

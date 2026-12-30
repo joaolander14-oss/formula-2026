@@ -199,6 +199,7 @@ let state = 'menu', countdown = 0, camMode = 0, aeroOn = false, accumulator = 0;
 
 function setTeam(t) {
   team = t;
+  sound?.setTeam(t.id);
   if (mesh) scene.remove(mesh);
   mesh = buildCar(t);
   mirrors.attach(mesh);
@@ -242,14 +243,13 @@ function wear(input, dt) {
   const d = car.damage;
   if (car.impact) {
     const force = Math.min(1, car.impact.speed / 30);
-    if (car.impact.speed > 6) sound?.blip({ freq: 90, type: 'sawtooth', volume: 0.1 + 0.25 * force, length: 0.25 });
+    if (car.impact.speed > 6) sound?.sfx.play('crash', force, 0.3);
     applyImpact(d, car.impact);
     car.impact = null;
   }
   applyMelted(d, car.thermal.melted);
   if (!d.events.length) return;
   debris.burst(car.x, car.y, car.z, Math.sin(car.course) * car.v, Math.cos(car.course) * car.v, team.c1, 10 + 8 * d.events.length);
-  sound?.blip({ freq: 160, type: 'square', volume: 0.2, length: 0.35 });
   d.events.length = 0;
   car.damageFx = damageEffects(d);
 }
@@ -259,7 +259,7 @@ let sound = null, audioCtx = null, muted = false, lastInput = null, lit = 0;
 function ensureAudio() {
   if (!sound) {
     audioCtx = new AudioContext();
-    sound = createAudio(audioCtx);
+    sound = createAudio(audioCtx, team.id);
   }
   audioCtx.resume();
 }
@@ -267,9 +267,45 @@ document.addEventListener('visibilitychange', () => {
   if (audioCtx) audioCtx[document.hidden ? 'suspend' : 'resume']();
 });
 
+// o que os sons de evento precisam saber do jogo neste quadro
+let lastPosition = null, bestSector = [];
+function soundWatch(dt) {
+  const driving = state === 'drive' || state === 'lights';
+  if (!driving) return sound.sfx.watch(null);
+  const sector = timer.sector, done = sector ? timer.sectors[sector - 1] : null;
+  const sectorBest = done > 0 && timer.valid && done <= (bestSector[sector - 1] ?? Infinity);
+  if (sectorBest) bestSector[sector - 1] = done;
+  const rel = relative(car.s, track.length), curve = Math.abs(track.samples[car.index].curv);
+  sound.sfx.watch({
+    mode: car.mode, boosting: car.boosting, overtake: car.overtake > 0, overtakeReady: car.overtakeReady,
+    harvesting: car.harvesting, battery: car.battery / CAR.battery, flag: rules.flag, warnings: rules.warnings, penalty: rules.penalty,
+    flats: Object.values(car.damage?.tyre ?? {}).filter(Boolean).length, broken: broken(car.damage).length, inPit: !!car.inPit,
+    lap: timer.lap, sector, sectorBest, best: timer.best, position: session?.race || race ? lastPosition : null,
+    racing: state === 'drive', brake: lastInput?.brake ?? 0, v: car.v, rain: water,
+    stands: !track.street && (curve > 1 / 90 || Math.abs(rel) < 150), birds: !track.street && TRACK.landscape !== 'arabia',
+    sea: !!TRACK.coast?.length, city: track.street || TRACK_ID === 'spain',
+  }, dt);
+}
+// os carros em volta, cada um com o motor da sua equipe
+function nearbyCars() {
+  const list = session ? session.entries.filter(e => !e.player && !e.pit && (!e.done || session.race)).map(e => ({ o: e, team: TEAMS[e.driver.team].id }))
+    : race && !race.gone && race.rival.seen ? [{ o: race.rival, team: TEAMS[race.team].id }] : [];
+  const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+  return list.map(({ o, team: id }) => {
+    const dx = o.x - car.x, dz = o.z - car.z, dist = Math.hypot(dx, dz) || 1;
+    const closing = ((car.v * fx - o.v * Math.sin(o.heading)) * dx + (car.v * fz - o.v * Math.cos(o.heading)) * dz) / dist;
+    return { team: id, dist, closing, side: (dz * fx - dx * fz) / 8, rpm: 6500 + ((o.v * 3.6) % 48) / 48 * 5000 };
+  }).filter(c => c.dist < 90).sort((a, b) => a.dist - b.dist);
+}
+
 function updateSound(dt) {
   if (!sound) return;
-  sound.volume(state === 'menu' || state === 'hub' || muted ? 0 : 0.7);
+  const quiet = state === 'menu' || state === 'hub';
+  sound.volume(quiet || muted ? 0 : 0.7);
+  sound.extraVolume(muted ? 0 : 1);
+  sound.field.volume(quiet ? 0 : 0.8);
+  if (!quiet) sound.field.update(nearbyCars(), !track.street && Math.abs(relative(car.s, track.length)) < 180 ? 1 : 0.15);
+  soundWatch(dt);
   const racing = state === 'drive';
   // na largada dá para "esquentar" o motor acelerando parado
   const revving = state === 'lights' && (keys.has('KeyW') || keys.has('ArrowUp'));
@@ -286,6 +322,10 @@ function updateSound(dt) {
     kerb: racing ? car.rumble : 0,
     rain: water,
     aeroX: car.aeroX,
+    mode: car.mode,
+    boosting: car.boosting,
+    overtake: car.overtake > 0,
+    limiter: racing && car.limiter && car.v > 15,
   }, dt);
 }
 
@@ -326,6 +366,8 @@ function start() {
   particles.clear();
   ensureAudio();
   lit = 0;
+  lastPosition = null;
+  bestSector = [];
   reset();
   countdown = 0;
   accumulator = 0;
@@ -498,6 +540,7 @@ function updateTower() {
   const me = session.entries.find(e => e.player);
   if (me && !session.race) me.best = timer.best;
   const list = standings(session), lead = list[0];
+  lastPosition = list.findIndex(e => e.player) + 1 || null;
   const left = Math.max(0, session.duration - session.clock);
   const head = session.race
     ? `${session.id} · VOLTA ${Math.max(1, Math.min(session.laps, Math.floor(lead.dist / track.length) + 1))}/${session.laps}`
@@ -525,7 +568,14 @@ for (const t of TEAMS) {
   b.dataset.id = t.id;
   b.textContent = t.name;
   b.style.setProperty('--c', '#' + t.c1.toString(16).padStart(6, '0'));
-  b.onclick = () => { setTeam(t); reset(); hello(); };
+  b.onclick = () => {
+    setTeam(t); reset(); hello();
+    ensureAudio();   // ouve o motor e a vinheta da equipe escolhida
+    sound.setTeam(t.id);
+    sound.extraVolume(muted ? 0 : 1);
+    sound.rev(t.id);
+    setTimeout(() => sound.sfx.play('team', t.id), 900);
+  };
   $('teams').appendChild(b);
 }
 setTeam(team);
@@ -808,7 +858,7 @@ function pitVisit(dt) {
     timer.valid = false;   // volta de boxes não vale como melhor volta
     pitRequest = false;
   }
-  if (event === 'arrive') hud.say('PARADO NO BOX · TROCANDO', 'warn', visit.timer);
+  if (event === 'arrive') { hud.say('PARADO NO BOX · TROCANDO', 'warn', visit.timer); sound?.sfx.play('pitStop', visit.timer); }
   if (event === 'speeding') {
     announce(speeding(rules, !!(session?.race || race)));
   }
@@ -818,7 +868,6 @@ function pitVisit(dt) {
   car.thermal = null;
   car.tyre = createTyre(nextCompound);
   stops++;
-  sound?.blip({ freq: 1500, noisy: true, volume: 0.5, length: 0.35 });
   hud.say('VAI! PODE SAIR', 'good', 3);
   const me = session?.entries.find(e => e.player);
   if (me) { me.used.push(nextCompound); me.stops = stops; }
@@ -854,7 +903,6 @@ function announce(e) {
     if (me) me.penalty += e.penalty;
   }
   hud.say(e.text, e.kind, e.seconds);
-  sound?.blip({ freq: e.penalty ? 220 : 520, type: 'square', volume: 0.12, length: 0.22 });
 }
 function control(dt) {
   const L = track.length;
@@ -1105,6 +1153,7 @@ function onlineTower() {
     };
   };
   const lap = Math.max(1, Math.min(race.laps, Math.max(timer.lap, race.rival.lap)));
+  lastPosition = first ? 1 : 2;
   hud.tower(`ONLINE · VOLTA ${lap}/${race.laps}`, first ? [row(true, true), row(false, false)] : [row(false, true), row(true, false)]);
 }
 
@@ -1139,6 +1188,15 @@ if (pending) {
 }
 // no campo do código as teclas são texto, não comandos
 $('netcode').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('netjoin').onclick(); });
+
+// clique e largada dos botões do menu
+addEventListener('click', e => {
+  const button = e.target.closest?.('button');
+  if (!button || button.closest('#teams')) return;
+  ensureAudio();
+  sound.extraVolume(muted ? 0 : 1);
+  sound.sfx.play(['start', 'drive', 'netgo', 'resume'].includes(button.id) ? 'start' : 'click');
+});
 
 // ganchos para teste
 window.F1 = { scene, camera, terrain, get session() { return session; }, get effects() { return effects; }, get weekend() { return weekend; }, get car() { return car; }, get timer() { return timer; }, get state() { return state; }, get race() { return race; }, get rival() { return rivalMesh; }, net, track, createAudio, tick, simulate, start, renderer };
