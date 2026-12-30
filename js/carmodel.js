@@ -5,9 +5,11 @@ import { WHEELS } from './thermal.js';
 import { COMPOUNDS } from './tyres.js';
 import { SURFACES } from './materials.js';
 import { NORMALS } from './normals.js';
+import { DEFAULT_FINISH, finishOf, paintLook } from './paintwork.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 let envMap = null;
+const WHITE = new THREE.Color(0xffffff);
 // materiais com reflexo: à noite o "céu" que eles espelham precisa ser mais escuro
 const reflective = [];
 let envScale = 1, neonVisible = false;
@@ -474,6 +476,79 @@ function sharedMaterials() {
   };
 }
 
+// gotas de chuva: calotinhas espalhadas, num mapa de relevo que escorre sobre o verniz
+let drops = null;
+function dropNormals(size = 256) {
+  let seed = 41;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const data = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) data.set([128, 128, 255, 255], i * 4);
+  for (let n = 0; n < 420; n++) {
+    const cx = rnd() * size, cy = rnd() * size, r = 2 + rnd() ** 3 * 9, stretch = 1 + rnd() * 1.6;
+    for (let y = -Math.ceil(r * stretch); y <= r * stretch; y++) {
+      for (let x = -Math.ceil(r); x <= r; x++) {
+        const u = x / r, v = y / (r * stretch), d = u * u + v * v;
+        if (d >= 1) continue;
+        const z = Math.sqrt(1 - d * 0.85), len = Math.hypot(u, v, z);
+        const i = ((((cy + y) | 0) % size + size) % size * size + (((cx + x) | 0) % size + size) % size) * 4;
+        data.set([u / len * 127 + 128, v / len * 127 + 128, z / len * 127 + 128], i);
+      }
+    }
+  }
+  const t = new THREE.DataTexture(data, size, size);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(3, 3);
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+
+const DUST = new THREE.Color(0x8a7350), SCUFF = new THREE.Color(0x8d9097), SILVER = new THREE.Color(0xdfe5ee);
+let weaveMap = null;
+// pintura em duas camadas (base + verniz) com o acabamento escolhido
+export function paintMaterial(color, finish) {
+  flakes ??= bumpNormals(256, 2, 0.9, 10, 7);
+  drops ??= dropNormals();
+  const f = finishOf(finish), extra = f.extra ?? {};
+  const material = new THREE.MeshPhysicalMaterial({
+    color, normalMap: flakes, clearcoatNormalMap: NORMALS.panels, envMap,
+    ...(extra.iridescence && { iridescence: extra.iridescence, iridescenceIOR: extra.iridescenceIOR, iridescenceThicknessRange: extra.thickness }),
+    ...(extra.weave && { map: (weaveMap ??= weave()) }),
+  });
+  material.userData = { finish, color: new THREE.Color(color), instanced: false };
+  applyPaint(material, paintLook(finish));
+  return material;
+}
+
+// aplica a aparência calculada (seco/molhado/sujo/riscado) ao material
+export function applyPaint(material, look) {
+  const u = material.userData, c = material.color;
+  // nas malhas instanciadas a cor vem de cada carro: aqui só escurece
+  if (u.instanced) c.copy(WHITE).multiplyScalar(look.tint);
+  else {
+    c.copy(u.color);
+    if (look.silver) c.lerp(SILVER, look.silver);
+    c.lerp(DUST, look.dirt * 0.65).lerp(SCUFF, look.scuff * 0.3).multiplyScalar(look.tint * (material.map ? 7 : 1));
+  }
+  material.roughness = look.roughness;
+  material.metalness = look.metalness;
+  material.clearcoat = look.clearcoat;
+  material.clearcoatRoughness = look.clearcoatRoughness;
+  material.normalScale.setScalar(look.flakes);
+  const wet = look.drops > 0;
+  material.clearcoatNormalMap = wet ? drops : NORMALS.panels;
+  material.clearcoatNormalScale.setScalar(wet ? 0.35 + 0.6 * look.drops : 0.9);
+  material.userData.envBase = look.env;
+  material.envMapIntensity = look.env * envScale;
+}
+// as gotas escorrem para trás, mais depressa com o carro rápido
+export function runDrops(v, dt) {
+  if (!drops) return;
+  drops.offset.y = (drops.offset.y + dt * (0.02 + v * 0.012)) % 1;
+}
+
 // faixa colorida do pneu mostra o composto
 const bands = {};
 export function setCompound(car, compound) {
@@ -492,7 +567,7 @@ export function setDetail(car, high) {
   for (const [mesh, path] of u.swap) mesh.geometry = path.split('.').reduce((o, k) => o[k], set);
 }
 
-export function buildCar(team) {
+export function buildCar(team, finish = DEFAULT_FINISH) {
   parts ??= buildParts(true);
   lowParts ??= buildParts(false);
   if (!shared) {
@@ -500,13 +575,7 @@ export function buildCar(team) {
     for (const m of Object.values(shared)) if (m.envMap) trackEnv(m);
   }
   flakes ??= bumpNormals(256, 2, 0.9, 10, 7);
-  // duas camadas: base metálica acetinada com flocos + verniz liso e brilhante por cima
-  const paintMat = color => new THREE.MeshPhysicalMaterial({
-    color, roughness: 0.42, metalness: 0.55, normalMap: flakes, normalScale: new THREE.Vector2(0.16, 0.16),
-    clearcoat: 1, clearcoatRoughness: 0.025, clearcoatNormalMap: NORMALS.panels, clearcoatNormalScale: new THREE.Vector2(0.9, 0.9),
-    envMap, envMapIntensity: 1,
-  });
-  const body = trackEnv(paintMat(team.c1)), trim = trackEnv(paintMat(team.c2));
+  const body = trackEnv(paintMaterial(team.c1, finish)), trim = trackEnv(paintMaterial(team.c2, finish));
 
   const car = new THREE.Group();
   const swap = [];   // [malha, caminho da geometria em parts]

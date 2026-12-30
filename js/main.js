@@ -8,7 +8,8 @@ import { buildLandscape } from './landscape.js';
 import { createRain } from './rain.js';
 import { pressPedals, shift, createCar, stepCar, createTimer, stepTimer, formatTime } from './physics.js';
 import { buildWorld, updateCarMesh } from './scene.js';
-import { buildCar, setupEnvironment, setCarLook, setCompound, setDetail, environment, trackEnv } from './carmodel.js';
+import { buildCar, setupEnvironment, setCarLook, setCompound, setDetail, environment, trackEnv, applyPaint, runDrops } from './carmodel.js';
+import { FINISHES, DEFAULT_FINISH, finishOf, createCondition, stepCondition, paintLook } from './paintwork.js';
 import { buildNeon, createEffects } from './neon.js';
 import { BLUR_LEVELS } from './motionblur.js';
 import { createAudio } from './audio.js';
@@ -197,6 +198,9 @@ let team = TEAMS[0], mesh, car, timer;
 let pitRequest = false, nextCompound = 'hard', stops = 0;
 let ersMode = 1, overtakeAsked = false;
 let sausageSeen = 0;
+// pintura escolhida e o estado dela (molhada, suja, riscada)
+let finish = localStorage.getItem('f1_2026_paint') in FINISHES ? localStorage.getItem('f1_2026_paint') : DEFAULT_FINISH;
+let paintState = createCondition(), botPaint = createCondition(), paintHit = false;
 let limits;
 let state = 'menu', countdown = 0, camMode = 0, aeroOn = false, accumulator = 0;
 
@@ -204,13 +208,15 @@ function setTeam(t) {
   team = t;
   sound?.setTeam(t.id);
   if (mesh) scene.remove(mesh);
-  mesh = buildCar(t);
+  mesh = buildCar(t, finish);
   mirrors.attach(mesh);
   scene.add(mesh);
   document.querySelectorAll('#teams button').forEach(b => b.classList.toggle('on', b.dataset.id === t.id));
 }
 
 function reset() {
+  paintState = createCondition();
+  paintState.wet = water;
   limits ??= createLimits(track);
   car = createCar(track);
   rules = createRules();
@@ -234,6 +240,7 @@ function reset() {
 }
 
 function repair() {
+  paintState.scuff = 0;   // peça nova, pintura nova
   car.damage = createDamage();
   car.damageFx = null;
   car.thermal = createThermal(car);
@@ -254,6 +261,7 @@ function wear(input, dt) {
     const force = Math.min(1, car.impact.speed / 30);
     if (car.impact.speed > 6) sound?.sfx.play('crash', force, 0.3);
     applyImpact(d, car.impact);
+    paintHit ||= car.impact.speed > 4;
     car.impact = null;
   }
   applyMelted(d, car.thermal.melted);
@@ -525,6 +533,24 @@ function updateBots(dt) {
     m.visible = (session.race || !e.done) && Math.hypot(e.x - car.x, e.z - car.z) < 700;
     if (m.visible) { updateCarMesh(m, e, dt); setCompound(m, e.tyre.compound); setDetail(m, $('mesh').value !== 'simple' && m.position.distanceToSquared(camera.position) < 30 ** 2); }
   }
+}
+
+// a pintura molha, seca, suja e risca; as gotas escorrem com a velocidade
+function updatePaint(dt) {
+  if (!mesh || dt <= 0) return;
+  const driving = state === 'drive' || state === 'lights';
+  stepCondition(paintState, finish, { water, v: driving ? car.v : 0, offTrack: driving && car.offTrack, hit: paintHit }, dt);
+  stepCondition(botPaint, DEFAULT_FINISH, { water, v: 60 }, dt);
+  paintHit = false;
+  const look = paintLook(finish, paintState);
+  const done = new Set();
+  mesh.traverse(o => {
+    const m = o.material;
+    if (m?.userData.finish && !done.has(m)) { done.add(m); applyPaint(m, look); }
+  });
+  for (const m of carBatch.paints()) applyPaint(m, paintLook(m.userData.finish, botPaint));
+  rivalMesh?.traverse(m => { if (m.material?.userData.finish) applyPaint(m.material, paintLook(m.material.userData.finish, botPaint)); });
+  runDrops(driving ? car.v : 0, dt);
 }
 
 // spray, fumaça, poeira, faíscas e labaredas saem do seu carro e dos adversários próximos
@@ -1008,6 +1034,7 @@ function tick(dt, real = dt) {
   effects.volume.floor = car.y;
   rain.update(dt, camera.position, Math.sin(car.heading) * car.v, Math.cos(car.heading) * car.v);
   emitParticles(dt);
+  updatePaint(dt);
   shadows.update(camera, sunOffset);
   if (state === 'lights' || state === 'drive') {
     updateHud();
@@ -1210,6 +1237,23 @@ addEventListener('click', e => {
   sound.extraVolume(muted ? 0 : 1);
   sound.sfx.play(['start', 'drive', 'netgo', 'resume'].includes(button.id) ? 'start' : 'click');
 });
+
+// escolha do acabamento
+for (const [id, f] of Object.entries(FINISHES)) {
+  const o = document.createElement('option');
+  o.value = id;
+  o.textContent = f.name;
+  $('paint').appendChild(o);
+}
+$('paint').value = finish;
+$('paintabout').textContent = finishOf(finish).about;
+$('paint').onchange = () => {
+  finish = $('paint').value;
+  localStorage.setItem('f1_2026_paint', finish);
+  $('paintabout').textContent = finishOf(finish).about;
+  setTeam(team);
+  reset();
+};
 
 // ganchos para teste
 window.F1 = { scene, camera, terrain, get session() { return session; }, get effects() { return effects; }, get weekend() { return weekend; }, get car() { return car; }, get timer() { return timer; }, get state() { return state; }, get race() { return race; }, get rival() { return rivalMesh; }, net, track, createAudio, tick, simulate, start, renderer };

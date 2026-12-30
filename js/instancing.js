@@ -13,6 +13,7 @@ function batchMaterial(slot, source) {
   const material = source.clone();
   if (tinted(slot)) material.color.set(0xffffff);
   if (material.envMap) trackEnv(material);
+  if (source.userData.finish) material.userData = { finish: source.userData.finish, instanced: true, envBase: source.userData.envBase };
   return material;
 }
 
@@ -37,6 +38,8 @@ export function createCarBatch(scene) {
   }
 
   return {
+    // as pinturas dos adversários, para a chuva valer para eles também
+    paints: () => [...batches.values()].map(b => b.material).filter(m => m.userData.finish),
     // all: não descarta os carros de trás (os retrovisores precisam deles)
     sync(cars, camera, all = false) {
       for (const b of batches.values()) b.userData.n = 0;

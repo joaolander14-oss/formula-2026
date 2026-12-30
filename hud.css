@@ -133,3 +133,5 @@
 #parts .hot i { background: #ff3b30; }
 #parts .hot b { color: #ff5a50; }
 #gear.shift, #dial text.shift { fill: #ff3b30; color: #ff3b30; }
+
+#paintabout { margin: -4px 0 8px; font-size: 13px; opacity: 0.75; }
