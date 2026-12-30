@@ -22,7 +22,7 @@ export function createCarBatch(scene) {
   const forward = new THREE.Vector3(), offset = new THREE.Vector3();
 
   function batch(mesh) {
-    const slot = mesh.userData.slot, key = `${slot}|${mesh.geometry.uuid}`;
+    const slot = mesh.userData.slot, key = `${slot}|${mesh.geometry.uuid}|${mesh.material.userData.tread ?? ''}`;
     let b = batches.get(key);
     if (!b) {
       b = new THREE.InstancedMesh(mesh.geometry, batchMaterial(slot, mesh.material), CAPACITY);

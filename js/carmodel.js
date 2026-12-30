@@ -1,10 +1,11 @@
 // Carro original em "hard surface": seções lofteadas, chapas chanfradas, aerofólios e rodas torneadas.
 // A geometria é criada uma vez e compartilhada entre os 22 carros; só a pintura muda. Frente = +z.
 import * as THREE from 'three';
+import { treadGroove } from './tread.js';
 import { WHEELS } from './thermal.js';
-import { COMPOUNDS } from './tyres.js';
+import { COMPOUNDS, rainTyre } from './tyres.js';
 import { SURFACES } from './materials.js';
-import { NORMALS } from './normals.js';
+import { NORMALS, treadNormal } from './normals.js';
 import { DEFAULT_FINISH, finishOf, paintLook } from './paintwork.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -550,12 +551,39 @@ export function runDrops(v, dt) {
 }
 
 // faixa colorida do pneu mostra o composto
-const bands = {};
+const bands = {}, treads = {};
+// intermediário e chuva: sulcos em relevo e escurecidos, um desenho para cada
+function treadMaterial(kind, slick) {
+  const w = 1024, h = 256, data = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const c = 255 - 215 * treadGroove(kind, (x + 0.5) / w, (y + 0.5) / h);
+    data.set([c, c, c, 255], (y * w + x) * 4);
+  }
+  const map = new THREE.DataTexture(data, w, h);
+  map.wrapS = THREE.RepeatWrapping;
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.anisotropy = 8;
+  map.needsUpdate = true;
+  const material = slick.clone();
+  material.map = map;
+  material.normalMap = treadNormal(kind);
+  material.color.set(0x34343a);
+  material.roughnessMap = null;
+  material.roughness = 0.82;
+  material.userData = { tread: kind };
+  return material;
+}
 export function setCompound(car, compound) {
   if (car.userData.compound === compound) return;
   car.userData.compound = compound;
   bands[compound] ??= new THREE.MeshStandardMaterial({ color: COMPOUNDS[compound].color, roughness: 0.6 });
   car.userData.stripes.forEach(s => { s.material = bands[compound]; });
+  const slick = car.userData.slick ??= car.userData.rubbers[0].material;
+  const rubber = rainTyre(compound) ? (treads[compound] ??= treadMaterial(compound, slick)) : slick;
+  car.userData.rubbers.forEach(m => { m.material = rubber; });
 }
 
 // troca a malha do carro conforme a distância da câmera
@@ -631,12 +659,13 @@ export function buildCar(team, finish = DEFAULT_FINISH) {
     car.add(strip);
   }
 
-  const wheels = [], steering = [], stripes = [], hubs = [], tyres = [];
+  const wheels = [], steering = [], stripes = [], hubs = [], tyres = [], rubbers = [];
   for (const [x, z, set] of [[-0.8, 1.55, 'front'], [0.8, 1.55, 'front'], [-0.77, -1.55, 'rear'], [0.77, -1.55, 'rear']]) {
     const hub = new THREE.Group(), spin = new THREE.Group();
     hub.position.set(x, 0.36, z);
     for (const key of ['rubber', 'rim', 'stripe', 'disc']) {
       const part = add(`${set}.${key}`, shared[key], spin);
+      if (key === 'rubber') rubbers.push(part);
       if (key === 'stripe') stripes.push(part);
       if (key === 'rubber' || key === 'stripe') (tyres[wheels.length] ??= []).push(part);
     }
@@ -649,6 +678,6 @@ export function buildCar(team, finish = DEFAULT_FINISH) {
     wheels.push(spin);
     if (z > 0) steering.push(hub);
   }
-  car.userData = { wheels, steering, frontFlap, rearFlap, rain, stripes, compound: null, swap, head, viewHalo, hubs, tyres, wingF, wingR, glows, hot, high: true };
+  car.userData = { wheels, steering, frontFlap, rearFlap, rain, stripes, rubbers, compound: null, swap, head, viewHalo, hubs, tyres, wingF, wingR, glows, hot, high: true };
   return car;
 }

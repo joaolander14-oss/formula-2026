@@ -129,12 +129,18 @@ export function buildScenery(scene, track, ground, terrain) {
   const brands = [['AURORA ENERGIA', '#ff7a1a', '#15151a'], ['SERRA TELECOM', '#0b3d91', '#ffffff'], ['CAFÉ GAROA', '#3b2314', '#ffd166'],
     ['VOLTZ', '#111111', '#c8f04a'], ['SABIÁ SEGUROS', '#f5d312', '#0a7a3b'], ['MARÉ BANK', '#ffffff', '#1479e8']];
   const boards = brands.map(() => []);
-  let k = 0;
-  for (let s = 20; s < L; s += 34) {
-    for (const at2 of [-1, 1]) {
-      if (at2 === side && inPits(s)) continue;
-      const p = spot(s, at2 * (w + track.wall - 0.4), 0.75);
-      if (clear(p.x, p.z, w + track.wall - 2)) boards[k++ % brands.length].push({ ...p, h: p.h + Math.PI / 2 });
+  // placas coladas em sequência, seis da mesma marca, como nas transmissões
+  for (const at2 of [-1, 1]) {
+    // o espaçamento é medido no próprio muro: nas curvas o lado de dentro é mais curto
+    let k = at2 > 0 ? 24 : 0, last = null;
+    for (let s = 20; s < L; s += 0.5) {
+      const i = Math.floor(s / track.step), f = s / track.step - i;
+      const lat = at2 * (w + track.wall - 0.4), p0 = spot(i * track.step, lat, 0.75), p1 = spot((i + 1) * track.step, lat, 0.75);
+      const p = { x: p0.x + (p1.x - p0.x) * f, y: p0.y + (p1.y - p0.y) * f, z: p0.z + (p1.z - p0.z) * f, h: p0.h };
+      if (last && Math.hypot(p.x - last.x, p.z - last.z) < 7.3) continue;
+      if ((at2 === side && inPits(s)) || !clear(p.x, p.z, w + track.wall - 2)) continue;
+      last = p;
+      boards[Math.floor(k++ / 12) % brands.length].push({ ...p, h: p.h + Math.PI / 2 });
     }
   }
   const board = panel(7, 1.25);
@@ -193,6 +199,17 @@ export function buildScenery(scene, track, ground, terrain) {
     const p = at(s);
     const deck = spot(s, 0, 6.6);
     blocks.push({ ...deck, sx: track.width + 9, sy: 0.5, sz: 2.6, color: 0xd4d7dc }, { ...deck, y: deck.y + 0.75, sx: track.width + 9, sy: 0.9, sz: 0.08, color: 0x2a4c8f });
+    // faixas de publicidade dos dois lados da passarela
+    const banner = sign(...brands[track.bridges.indexOf(s) % brands.length]);
+    for (const off of [-1.36, 1.36]) for (const lat of [-4.6, 0, 4.6]) {
+      const hang = spot(s + off, lat, 6.55);
+      const face = new THREE.Mesh(panel(4.5, 0.85), banner);
+      face.position.set(hang.x, hang.y, hang.z);
+      face.rotation.y = hang.h;
+      face.userData.noDrape = true;
+      face.layers.set(1);
+      scene.add(face);
+    }
     for (const side of [-1, 1]) {
       const leg = spot(s, side * (w + 4.2));
       blocks.push({ ...leg, y: p.y + 3.2, sx: 0.8, sy: 6.6, sz: 1.4, color: 0xb9bec7 });

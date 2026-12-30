@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createThermal, stepThermal, glowColor, tyreScale, INFO, WHEELS } from './thermal.js';
 import { TEAMS, TRACK } from './config.js';
 import { buildDetail } from './detail.js';
+import { buildLines } from './lines.js';
 import { physical, worldUv } from './materials.js';
 import { NORMALS } from './normals.js';
 import { PIT, relative, boxPosition, laneOffset } from './pit.js';
@@ -99,8 +100,7 @@ export function buildWorld(scene, track, terrain) {
     scene.add(ribbon(track, side * w, reach, -0.05, () => (track.street ? 0x77767a : TRACK.grass ?? 0x63a84a), undefined, track.street ? 'concrete' : 'grass', track.street ? 3 : 9));
   }
   scene.add(ribbon(track, -w, w, 0, () => 0x474b51, undefined, 'asphalt', 4));
-  scene.add(ribbon(track, -w + 0.2, -w + 0.5, 0.01, () => 0xffffff));
-  scene.add(ribbon(track, w - 0.5, w - 0.2, 0.01, () => 0xffffff));
+  buildLines(scene, track);
   // zebras em rampa: quanto mais fechada a curva, mais alta a borda de fora
   const curve = p => p.kerb > 0;
   const kerb = i => (i % 2 ? 0xd8202a : 0xf2f2f2);

@@ -4,6 +4,7 @@ import { buildTown } from './monaco_scenery.js';
 import { buildTrack, createTerrain, heightAt } from './track.js';
 import { drape, wrapToTrack } from './drape.js';
 import { buildScenery } from './scenery.js';
+import { createTrackside } from './trackside.js';
 import { buildLandscape } from './landscape.js';
 import { createRain } from './rain.js';
 import { pressPedals, shift, createCar, stepCar, createTimer, stepTimer, formatTime } from './physics.js';
@@ -67,6 +68,7 @@ wrapToTrack(neon, neon.userData.start, track);
 drape(scene, terrain);
 for (const lamp of neon.userData.lamps ?? []) lamp.y += terrain(lamp.x, lamp.z).y;
 const scenery = buildScenery(scene, track, ground, terrain);
+const trackside = createTrackside(scene, track);
 const town = TRACK.buildings ? buildTown(TRACK, scene, track, ground, terrain) : null;
 const landscape = buildLandscape(TRACK, scene, track, ground, terrain);
 landscape.build(TRACK.landscape, town);
@@ -1035,6 +1037,8 @@ function tick(dt, real = dt) {
   rain.update(dt, camera.position, Math.sin(car.heading) * car.v, Math.cos(car.heading) * car.v);
   emitParticles(dt);
   updatePaint(dt);
+  trackside.update(renderer, mesh, dt, camera.position,
+    `${team.name.toUpperCase()}  ·  VOLTA ${Math.max(1, timer.lap)}  ·  ${Math.round(Math.abs(car.v) * 3.6)} KM/H`, [reflections.mirror]);
   shadows.update(camera, sunOffset);
   if (state === 'lights' || state === 'drive') {
     updateHud();
@@ -1128,7 +1132,7 @@ function startRace() {
   start();
   // grid: o dono da sala larga na frente, à esquerda; o convidado logo atrás, à direita
   const slot = net.role === 'host' ? 0 : 1;
-  const spot = createCar(track, -14 - slot * 9), p = track.samples[spot.index], lat = slot ? 2.8 : -2.8;
+  const spot = createCar(track, -9 - slot * 8), p = track.samples[spot.index], lat = slot ? 2.8 : -2.8;
   Object.assign(car, { x: p.x + p.nx * lat, z: p.z + p.nz * lat, y: p.y, heading: p.heading, course: p.heading, index: spot.index, s: spot.s, lateral: lat });
   car.raceLaps = race.laps;
   timer.best = null;

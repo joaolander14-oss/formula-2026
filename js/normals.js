@@ -1,5 +1,6 @@
 // Mapas de normais: cada um nasce de um "mapa de altura" escrito como função de (u, v), de 0 a 1.
 import * as THREE from 'three';
+import { treadGroove } from './tread.js';
 
 // força = quanto o relevo inclina a superfície
 export function normalMap(width, height, depth, strength, repeatU = 1, repeatV = 1) {
@@ -60,6 +61,9 @@ const tyre = (u, v) => {
   }
   return h;
 };
+
+// pneus de chuva: a lateral do pneu liso, com os sulcos cavados na banda de rodagem
+export const treadNormal = kind => normalMap(1024, 256, (u, v) => tyre(u, v) - 5 * treadGroove(kind, u, v), 1.6);
 
 // portão de enrolar: lâminas horizontais
 const shutter = (u, v) => Math.sqrt(Math.abs(Math.sin(v * Math.PI * 6)));
