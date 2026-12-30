@@ -37,20 +37,27 @@ while (timer.lap < 3 && t < 600) {
 }
 assert(verdicts.every(v => !v.advantage), 'volta limpa não pode ser punida: ' + JSON.stringify(verdicts));
 
-// finge uma saída num trecho: devagar não ganha nada; muito depressa (atalho) ganha
-const section = limits.sections.find(x => x.from > 300 && x.to - x.from < 700) ?? limits.sections.find(x => x.from > 150);
-const fake = speed => {
+// finge uma saída em cada curva: devagar não ganha nada; um atalho muito rápido é pego, e sempre no ponto final
+const fake = (section, speed) => {
   limits.reset();
-  let s = section.from - 100, got = null;
+  const middle = (section.from + section.to) / 2;
+  let s = Math.max(0, section.from - 100), got = null;
   while (!got && s < section.to + 400) {
     s += speed * dt;
-    const inside = s > section.from + 40 && s < section.from + 80;
-    const e = limits.step({ s: s % track.length, v: speed, offTrack: inside, tyre: car.tyre, water: 0 }, dt);
-    if (e?.verdict) got = e;
+    const e = limits.step({ s: s % track.length, v: speed, offTrack: s > middle - 15 && s < middle + 15, tyre: car.tyre, water: 0 }, dt);
+    if (e?.verdict) got = { ...e, at: s };
   }
   return got;
 };
-const slow = fake(12), fast = fake(95);
-assert(slow && !slow.advantage, 'devagar: sem vantagem');
-assert(fast && fast.advantage && fast.gain > 0, 'atalho rápido: vantagem');
-console.log(`vantagem OK · ${limits.sections.length} trechos · devagar ${slow.gain.toFixed(2)} s · atalho +${fast.gain.toFixed(2)} s`);
+let longest = 0;
+const wrong = [];
+for (const section of limits.sections) {
+  if (section.from < 5 || section.to > track.length - 60) continue;   // em cima da linha de chegada
+  longest = Math.max(longest, section.to - section.from);
+  const slow = fake(section, 12), fast = fake(section, 97);
+  if (!slow || slow.advantage || !fast || !fast.advantage) wrong.push([Math.round(section.from), Math.round(section.to), slow?.advantage, fast?.advantage]);
+  else if (fast.at > section.to + 80) wrong.push(['tarde', Math.round(section.from), Math.round(fast.at - section.to)]);
+}
+assert.equal(wrong.length, 0, 'trechos com erro: ' + JSON.stringify(wrong));
+assert(longest < 650, 'trecho comprido demais: ' + longest);
+console.log(`vantagem OK · ${limits.sections.length} trechos · o maior tem ${Math.round(longest)} m`);

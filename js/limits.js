@@ -73,20 +73,28 @@ export function idealTime(track, line, from, to, v0, { tyre = null, water = 0 } 
   return time;
 }
 
-// cada curva vira um trecho com começo (antes da freada) e ponto final (depois da saída)
+// cada curva vira um trecho com começo (antes da freada) e ponto final (depois da saída), sem um invadir o outro
 export function cornerSections(track) {
-  const S = track.samples, n = S.length, list = [];
-  let start = null;
+  const S = track.samples, n = S.length, turns = [];
+  let start = null, side = 0;
   for (let i = 0; i <= n; i++) {
-    const turning = i < n && Math.abs(S[i].curv) > 1 / 220;
-    if (turning && start === null) start = i * track.step;
-    if (!turning && start !== null) {
-      const from = Math.max(0, start - 70), to = i * track.step + 110;
-      const prev = list.at(-1);
-      if (prev && from < prev.to) prev.to = to;   // chicanes e esses viram um trecho só
-      else list.push({ from, to });
-      start = null;
-    }
+    const c = i < n ? S[i].curv : 0, turning = Math.abs(c) > 1 / 220;
+    if (start !== null && (!turning || Math.sign(c) !== side)) { turns.push([start, i * track.step]); start = null; }
+    if (turning && start === null) { start = i * track.step; side = Math.sign(c); }
+  }
+  // chicanes (duas viradas quase coladas) ficam juntas, até um tamanho de trecho razoável
+  const groups = [];
+  for (const [a, b] of turns) {
+    if (b - a < 12) continue;   // ondulação do mapa, não é curva
+    const prev = groups.at(-1);
+    if (prev && a - prev[1] < 35 && b - prev[0] < 220) prev[1] = b;
+    else groups.push([a, b]);
+  }
+  const list = groups.map(([a, b]) => ({ from: Math.max(0, a - 70), to: Math.min(track.length, b + 110) }));
+  for (let i = 1; i < list.length; i++) {
+    if (list[i].from >= list[i - 1].to) continue;
+    const middle = (groups[i - 1][1] + groups[i][0]) / 2;
+    list[i - 1].to = list[i].from = middle;
   }
   return list;
 }
