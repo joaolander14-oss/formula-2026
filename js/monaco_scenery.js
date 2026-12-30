@@ -79,7 +79,7 @@ export function buildTown(def, scene, track, ground, terrain) {
     new THREE.MeshPhysicalMaterial({ color: 0x0e5a7d, roughness: 0.1, metalness: 0.3, clearcoat: 1 }));
   water.position.y = SEA;
   water.userData.noDrape = true;
-  scene.add(water);
+  if (def.coast.length) scene.add(water);   // Madri não tem mar
 
   const unit = new THREE.BoxGeometry(1, 1, 1), dummy = new THREE.Object3D(), color = new THREE.Color();
   function many(geometry, material, items) {
@@ -235,6 +235,8 @@ export function buildTown(def, scene, track, ground, terrain) {
   }
 
   return {
+    atSea,
+    blocked,
     night(on) {
       walls.emissive.setHex(on ? 0xffffff : 0x000000);
       walls.emissiveIntensity = 0.9;

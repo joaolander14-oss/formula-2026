@@ -10,6 +10,7 @@ export const SHANGHAI = {
   wall: 17,       // distância do muro até a borda da pista (muita área de escape)
   bridges: [],
   city: false,
+  landscape: 'china',
   pit: { entry: -330, limitStart: -200, limitEnd: 180, exit: 300, lane: 13.5, boxLane: 16.5, wall: 9.5 },
   corners: [[0, "Reta dos Boxes"], [340, "Caracol (1-2)"], [690, "Curvas 3-4"], [1170, "Curva 5"], [1400, "Curva 6"], [1790, "Esses 7-8"], [2110, "Curvas 9-10"], [2480, "Curvas 11-12"], [3030, "Curva 13"], [3450, "Reta Oposta"], [4620, "Grampo 14"], [5000, "Curva 16"]],
   // [x leste, z sul, altura] em metros

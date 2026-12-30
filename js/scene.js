@@ -1,7 +1,7 @@
 // Tudo que é visual: cenário e carro.
 import * as THREE from 'three';
 import { createThermal, stepThermal, glowColor, tyreScale, INFO, WHEELS } from './thermal.js';
-import { TEAMS } from './config.js';
+import { TEAMS, TRACK } from './config.js';
 import { buildDetail } from './detail.js';
 import { physical, worldUv } from './materials.js';
 import { NORMALS } from './normals.js';
@@ -84,7 +84,7 @@ export function buildWorld(scene, track, terrain) {
     vertex.setY(i, low - (road < 34 ? (track.street ? 0.6 : 1.6) : 0.15));
   }
   plane.computeVertexNormals();
-  const ground = new THREE.Mesh(worldUv(plane, 9), physical(track.street ? 'concrete' : 'grass', { color: track.street ? 0x8d8a82 : 0x63a84a }));
+  const ground = new THREE.Mesh(worldUv(plane, 9), physical(track.street ? 'concrete' : 'grass', { color: track.street ? 0x8d8a82 : TRACK.grass ?? 0x63a84a }));
   ground.userData.noDrape = ground.userData.flat = true;
   ground.receiveShadow = true;
   scene.add(ground);
@@ -96,7 +96,7 @@ export function buildWorld(scene, track, terrain) {
   for (const side of [-1, 1]) {
     // na rua é calçada estreita; do lado dos boxes, o piso vai até as garagens
     const reach = p => side * (w + (!track.street ? 17 : side === PIT.side && inPit(p) ? Math.abs(PIT.boxLane) + 3 - w : track.wall + 0.4));
-    scene.add(ribbon(track, side * w, reach, -0.05, () => (track.street ? 0x77767a : 0x63a84a), undefined, track.street ? 'concrete' : 'grass', track.street ? 3 : 9));
+    scene.add(ribbon(track, side * w, reach, -0.05, () => (track.street ? 0x77767a : TRACK.grass ?? 0x63a84a), undefined, track.street ? 'concrete' : 'grass', track.street ? 3 : 9));
   }
   scene.add(ribbon(track, -w, w, 0, () => 0x474b51, undefined, 'asphalt', 4));
   scene.add(ribbon(track, -w + 0.2, -w + 0.5, 0.01, () => 0xffffff));

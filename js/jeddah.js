@@ -11,6 +11,7 @@ export const JEDDAH = {
   kerbMax: 1.4,
   lake: false,
   palms: true,
+  landscape: 'arabia',
   look: 'night',    // a corrida de Jeddah é à noite
   pit: { entry: -330, limitStart: -200, limitEnd: 90, exit: 255, lane: -10.5, boxLane: -13.5, wall: 7.2 },
   bridges: [],

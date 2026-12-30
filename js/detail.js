@@ -228,7 +228,7 @@ function gantry(group, w) {
 
 export function buildDetail(scene, track, { garage, start, wall }) {
   const w = track.width / 2;
-  if (!track.street) trees(scene, track.samples);
+  if (!track.street && !track.landscape) trees(scene, track.samples);   // as outras têm paisagem própria
   grandstand(start, w);
   gantry(start, w);
   pits(garage);

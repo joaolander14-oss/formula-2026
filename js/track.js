@@ -121,7 +121,7 @@ export function buildTrack(def = TRACK, spacing = 4) {
   for (const z of zones) {
     for (let i = z.from; i !== z.to; i = (i + 1) % count) samples[i].zone = true;
   }
-  return { samples, length, step, width: def.width, zones, name: def.name, corners: def.corners ?? [], wall: def.wall ?? 15, street: !!def.street, tunnel: def.tunnel, bridges: def.bridges ?? [], lake: def.lake ?? true, city: def.city ?? true };
+  return { samples, length, step, width: def.width, zones, name: def.name, corners: def.corners ?? [], wall: def.wall ?? 15, street: !!def.street, landscape: def.landscape, tunnel: def.tunnel, bridges: def.bridges ?? [], lake: def.lake ?? true, city: def.city ?? true };
 }
 
 // [inclinação em graus, largura em m] para curva aberta, média e fechada
