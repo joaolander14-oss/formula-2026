@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fórmula 2026 — v2</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { overflow: hidden; font: 14px/1.4 system-ui, sans-serif; color: #fff; background: #000; }
+  #view { display: block; }
+  [hidden] { display: none !important; }
+  .panel { position: fixed; background: rgba(8, 10, 16, .72); border-radius: 10px; padding: 10px 14px; }
+  #menu { width: min(600px, 96vw); }
+  h1 { font-style: italic; font-size: 30px; }
+  #teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 12px 0; }
+  button { font: inherit; color: #fff; background: #1c2130; border: 2px solid transparent; border-left: 6px solid var(--c, #e10600); border-radius: 6px; padding: 8px; cursor: pointer; }
+  button.on { border-color: var(--c); background: #30374d; }
+  #menu, #hub { left: 50%; top: 50%; transform: translate(-50%, -50%); max-height: 94vh; overflow: auto; text-align: center; }
+  #hub { width: min(600px, 96vw); }
+  .options { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 8px 0; }
+  select { font: inherit; color: #fff; background: #1c2130; border: 1px solid #555; border-radius: 6px; padding: 4px 6px; }
+  #online { border: 1px solid #333a4a; border-radius: 8px; padding: 8px; margin: 8px 0; }
+  #netcode { font: 700 17px monospace; letter-spacing: 3px; width: 8.5em; text-align: center; text-transform: uppercase; color: #fff; background: #1c2130; border: 1px solid #555; border-radius: 6px; }
+  #netstate { font-size: 13px; color: #c9d0e0; }
+  .primary { background: #e10600; font-weight: 700; font-size: 17px; padding: 10px 28px; margin: 6px 3px; }
+  #steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 8px 0; font-size: 11px; }
+  #steps span { padding: 3px 7px; border-radius: 4px; background: #333a4a; }
+  #steps span.done { opacity: .5; }
+  #steps span.on { background: #e10600; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; margin-top: 8px; }
+  td { padding: 1px 6px; border-bottom: 1px solid #333a4a; }
+  tr.me { background: #7a5b00; }
+  .keys { opacity: .75; font-size: 13px; }
+</style>
+<link rel="stylesheet" href="hud.css">
+<script>
+  // mostra na tela qualquer falha de carregamento, em vez de deixar os botões mortos
+  function showError(text) {
+    let box = document.getElementById('error');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'error';
+      box.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99;background:#b00020;color:#fff;padding:12px;text-align:center';
+      document.documentElement.appendChild(box);
+    }
+    box.textContent = text;
+  }
+  addEventListener('error', e => {
+    const file = e.target?.src || e.filename || '';
+    showError(`Erro no jogo: ${e.message || 'não foi possível carregar um arquivo'} ${file}. Aperte Ctrl+F5.`);
+  }, true);
+  addEventListener('load', () => setTimeout(() => {
+    if (location.protocol === 'file:') showError('Abra o jogo pelo jogar.bat, não pelo index.html.');
+    else if (!window.F1 && !document.getElementById('error')) showError('O jogo não carregou. Feche a janela preta, abra o jogar.bat de novo e aperte Ctrl+F5.');
+  }, 4000));
+</script>
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="menu" class="panel">
+  <h1>FÓRMULA 2026</h1>
+  <p><span id="trackName">Autódromo de Interlagos</span> · v2</p>
+  <div id="teams"></div>
+  <div class="options">
+    <label>Modo <select id="format">
+      <option value="weekend">Fim de semana</option>
+      <option value="sprint">Fim de semana com sprint</option>
+      <option value="trial">Tomada de tempo (sozinho)</option>
+    </select></label>
+    <label>Bots <select id="difficulty">
+      <option value="facil">Fácil</option><option value="medio" selected>Médio</option><option value="dificil">Difícil</option>
+    </select></label>
+    <label>Pista <select id="track">
+      <option value="interlagos">Interlagos</option><option value="monaco">Mônaco</option><option value="silverstone">Grã-Bretanha (Silverstone)</option><option value="jeddah">Arábia Saudita (Jeddah)</option><option value="china">China (Xangai)</option>
+    </select></label>
+    <label>Clima <select id="weather">
+      <option value="dry" selected>Seco</option><option value="drizzle">Garoa</option><option value="storm">Chuva forte</option>
+    </select></label>
+    <label>Visual <select id="look">
+      <option value="dusk" selected>Pôr do sol</option><option value="night">Noite neon</option><option value="day">Dia</option>
+    </select></label>
+    <label>Brilho HDR <select id="hdr">
+      <option value="normal" selected>Normal</option><option value="strong">Forte</option><option value="off">Desligado</option>
+    </select></label>
+    <label>Luz volumétrica <select id="volume">
+      <option value="normal" selected>Normal</option><option value="strong">Forte</option><option value="off">Desligada</option>
+    </select></label>
+    <label>Partículas <select id="particles">
+      <option value="normal" selected>Normais</option><option value="heavy">Muitas</option><option value="off">Desligadas</option>
+    </select></label>
+    <label>Nuvens <select id="clouds">
+      <option value="light" selected>Poucas</option><option value="heavy">Carregadas</option><option value="off">Desligadas</option>
+    </select></label>
+    <label>Sombras <select id="shadows">
+      <option value="high" selected>Alta</option><option value="medium">Média</option><option value="off">Desligada</option>
+    </select></label>
+    <label>Malha <select id="mesh">
+      <option value="high" selected>Detalhada</option><option value="simple">Simples (mais leve)</option>
+    </select></label>
+    <label>Motion blur <select id="blur">
+      <option value="off">Desligado</option><option value="light" selected>Leve</option><option value="strong">Forte</option>
+    </select></label>
+    <label>Efeitos de luz <select id="effects">
+      <option value="on" selected>Bloom e god rays</option><option value="off">Desligados (mais leve)</option>
+    </select></label>
+    <label>Reflexos no chão <select id="reflections">
+      <option value="off">Desligados</option><option value="damp" selected>Pista úmida</option><option value="wet">Pista molhada</option>
+    </select></label>
+    <label>Guia de pilotagem <select id="guide">
+      <option value="off">Nenhum</option><option value="corners" selected>Só nas curvas</option><option value="full">Pista toda</option>
+    </select></label>
+    <label>Câmbio <select id="gearbox">
+      <option value="auto" selected>Automático</option><option value="manual">Manual (X sobe, Z desce)</option>
+    </select></label>
+    <label>Voltas da corrida <select id="laps"><option>3</option><option selected>5</option><option>10</option><option>20</option></select></label>
+  </div>
+  <label><input type="checkbox" id="autoaero" checked> Asa ativa automática</label><br>
+  <small>Mapas © colaboradores do OpenStreetMap (ODbL) · relevo Copernicus</small><br>
+  <div id="online">
+    <b>Online · 2 jogadores</b>
+    <div class="options">
+      <button id="nethost">Criar sala</button>
+      <input id="netcode" maxlength="7" placeholder="CÓDIGO" autocomplete="off">
+      <button id="netjoin">Entrar</button>
+      <button id="netleave" hidden>Sair da sala</button>
+      <button id="netgo" class="primary" hidden>LARGAR CORRIDA</button>
+    </div>
+    <p id="netstate">Cada um abre o jogo no seu computador. A pista, o clima e as voltas são os de quem cria a sala.</p>
+  </div>
+  <button id="start" class="primary">COMEÇAR</button>
+  <button id="resume" class="primary" hidden>CONTINUAR FIM DE SEMANA</button>
+  <p class="keys">W/S ou ↑/↓ acelera e freia · A/D ou ←/→ vira · Shift ou Espaço = Boost<br>
+  1 Recarga · 2 Equilibrado · 3 Ataque · 4 Classificação · Q Ultrapassagem (na corrida: a menos de 1 s do carro da frente)<br>
+  F encerra o treino ou a classificação · P mostra o caminho dos boxes · V limitador (80 km/h) · pare no seu box · T escolhe o próximo pneu · G guia de pilotagem · B câmbio manual/automático (X sobe, Z desce) ·
+  E = modo X (se a automática estiver desligada) · C câmera (a 2ª é a do piloto, com retrovisores) · J / L olham para os lados, K para trás, ou arraste o mouse · H temperaturas (tabela) · M som · R reinicia (tomada de tempo) · Esc sai</p>
+</div>
+
+<div id="hub" class="panel" hidden>
+  <h1 id="hubtitle"></h1>
+  <div id="steps"></div>
+  <p id="hubinfo"></p>
+  <div class="options"><label>Pneu de largada <select id="compound">
+    <option value="soft">Macio (rápido, gasta mais)</option><option value="medium" selected>Médio</option><option value="hard">Duro (dura mais)</option>
+    <option value="inter">Intermediário (garoa)</option><option value="wet">Chuva (chuva forte)</option>
+  </select></label></div>
+  <button id="drive" class="primary">ENTRAR NA PISTA</button>
+  <button id="simulate" class="primary">SIMULAR SESSÃO</button>
+  <button id="back">Menu</button>
+  <button id="quit">Abandonar fim de semana</button>
+  <div id="results"></div>
+</div>
+
+<div id="hud" hidden>
+  <div id="tower" hidden><div id="towerhead"></div><div id="towerrows" class="glass"></div></div>
+  <div id="timing" class="glass">
+    <div id="pos" hidden></div>
+    <div id="clock">
+      <div class="line"><span class="label">VOLTA <b id="lap">-</b></span><span id="delta"></span></div>
+      <div id="time">-:--.---</div>
+      <div id="secbars"><span>S1</span><span>S2</span><span>S3</span></div>
+      <div class="line"><small>Última <b id="last"></b></small><small>Melhor <b id="best"></b></small></div>
+    </div>
+  </div>
+  <div id="banner" class="glass" hidden></div>
+  <div id="side" class="glass"><canvas id="map" width="200" height="200"></canvas><div id="corner"></div></div>
+  <div id="temps" class="glass" hidden></div>
+  <div id="parts" class="glass"></div>
+  <div id="mfd" class="glass">
+    <span id="tyre"></span>
+    <svg viewBox="0 0 190 176">
+      <path id="m-nose" d="M89 14 L101 14 L108 62 L112 96 L104 158 L86 158 L78 96 L82 62 Z"/>
+      <rect id="m-wingF" x="42" y="6" width="106" height="12" rx="3"/>
+      <rect id="m-sideL" x="56" y="78" width="21" height="50" rx="7"/>
+      <rect id="m-sideR" x="113" y="78" width="21" height="50" rx="7"/>
+      <rect id="m-engine" x="86" y="100" width="18" height="44" rx="6"/>
+      <rect id="m-wingR" x="55" y="160" width="80" height="13" rx="3"/>
+      <rect id="m-tyreDE" x="22" y="30" width="24" height="38" rx="6"/><circle id="m-discDE" cx="54" cy="49.0" r="5"/><text id="m-tempDE" x="34.0" y="81">-</text>
+      <rect id="m-tyreDD" x="144" y="30" width="24" height="38" rx="6"/><circle id="m-discDD" cx="136" cy="49.0" r="5"/><text id="m-tempDD" x="156.0" y="81">-</text>
+      <rect id="m-tyreTE" x="16" y="112" width="30" height="44" rx="6"/><circle id="m-discTE" cx="54" cy="134.0" r="5"/><text id="m-tempTE" x="31.0" y="169">-</text>
+      <rect id="m-tyreTD" x="144" y="112" width="30" height="44" rx="6"/><circle id="m-discTD" cx="136" cy="134.0" r="5"/><text id="m-tempTD" x="159.0" y="169">-</text>
+    </svg>
+    <div id="pit"></div>
+    <div id="damage"></div>
+  </div>
+  <div id="dash" class="glass">
+    <div id="leds"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="gauges">
+      <div class="col"><div class="vbar"><i id="brk"></i></div>FREIO</div>
+      <div class="col"><div class="vbar"><i id="thr"></i></div>ACEL</div>
+      <svg id="dial" viewBox="0 0 184 160">
+        <path class="track" d="M35 149 A76 76 0 1 1 149 149"/>
+        <path id="rpm" d="M35 149 A76 76 0 1 1 149 149" pathLength="100" stroke-dasharray="0 100"/>
+        <text id="gear" x="92" y="96">N</text>
+        <text id="speed" x="92" y="134">0</text>
+        <text x="92" y="150" font-size="11" opacity=".7">KM/H</text>
+      </svg>
+      <div class="col"><div class="vbar"><i id="batt"></i></div><b id="battpct"></b></div>
+    </div>
+    <div class="tags" id="modes"></div>
+    <div class="tags"><span id="aero"></span><span id="boost">BOOST</span><span id="harvest">RECARGA</span></div>
+    <div class="tags"><span id="overtake"></span></div>
+  </div>
+</div>
+
+<div id="lights" hidden><i></i><i></i><i></i><i></i><i></i></div>
+
+<script src="lib/peerjs.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+/* HUD de corrida, no estilo das transmissões */
+#hud { --k: 1; font-family: Bahnschrift, 'Segoe UI', system-ui, sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; }
+#hud > * { position: fixed; zoom: var(--k); }
+.glass { background: linear-gradient(160deg, rgba(14, 17, 28, .88), rgba(14, 17, 28, .66)); }
+
+/* torre de posições */
+#tower { left: 14px; top: 14px; width: 208px; }
+#towerhead { background: #e10600; font-weight: 700; font-style: italic; font-size: 15px; padding: 5px 10px; border-radius: 8px 14px 0 0; display: flex; justify-content: space-between; }
+#towerrows { padding: 2px 0; border-radius: 0 0 8px 8px; }
+.row { display: flex; align-items: center; height: 20px; font-size: 13px; font-weight: 600; gap: 6px; padding-right: 6px; white-space: nowrap; }
+.row b { width: 24px; height: 18px; margin-left: 2px; background: #fff; color: #10131f; text-align: center; border-radius: 0 6px 0 0; line-height: 18px; font-size: 12px; }
+.row i { width: 4px; height: 14px; border-radius: 1px; }
+.row .gap { margin-left: auto; font-weight: 400; opacity: .9; font-size: 12px; }
+.row .pit { background: #ffd400; color: #000; font-size: 9px; padding: 0 3px; border-radius: 2px; }
+.row s { text-decoration: none; width: 14px; height: 14px; border: 2px solid; border-radius: 50%; font-size: 8px; line-height: 10px; text-align: center; font-weight: 800; }
+.row.me { background: #fff; color: #10131f; }
+.row.me b { background: #e10600; color: #fff; }
+.row.cut { border-top: 1px dashed rgba(255, 255, 255, .35); }
+
+/* volta e tempos, no alto */
+#timing { left: 50%; top: 14px; transform: translateX(-50%); display: flex; align-items: stretch; border-radius: 6px 18px 6px 18px; overflow: hidden; }
+#pos { background: #fff; color: #10131f; padding: 4px 12px; font: italic 800 34px/1 Bahnschrift, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#pos small { font: 700 10px/1 Bahnschrift, sans-serif; opacity: .65; }
+#clock { padding: 4px 16px 6px; min-width: 250px; }
+.line { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; }
+#clock .label { font-size: 11px; letter-spacing: .12em; opacity: .7; }
+#time { font-weight: 700; font-size: 30px; line-height: 1.1; }
+#time.bad { color: #ff5252; }
+#delta { font-size: 16px; font-weight: 700; padding: 0 6px; border-radius: 3px; }
+#delta:empty { display: none; }
+#delta.fast { background: #12a150; }
+#delta.slow { background: #d99a00; color: #000; }
+#secbars { display: flex; gap: 3px; margin: 3px 0; }
+#secbars span { flex: 1; height: 15px; background: rgba(255, 255, 255, .16); font-size: 11px; line-height: 15px; text-align: center; transform: skewX(-18deg); }
+#secbars span.best { background: #9b35e8; }
+#secbars span.slow { background: #d99a00; color: #000; }
+#secbars span.bad { background: #c3160f; }
+#clock small { font-size: 12px; opacity: .85; }
+
+/* avisos */
+#banner { left: 50%; top: 122px; transform: translateX(-50%); padding: 6px 22px; font-weight: 700; font-style: italic; font-size: 17px; border-left: 8px solid #e10600; white-space: nowrap; border-radius: 0 12px 0 0; }
+#banner.good { border-color: #9b35e8; }
+#banner.warn { border-color: #ffd400; }
+
+/* mapa */
+#side { right: 14px; top: 14px; width: 190px; text-align: center; border-radius: 6px 22px 6px 6px; overflow: hidden; }
+#map { width: 190px; height: 190px; display: block; }
+#corner { font-size: 11px; padding: 3px 6px 6px; line-height: 1.35; }
+
+/* carro: pneus e peças */
+#mfd { left: 14px; bottom: 14px; width: 232px; padding: 6px 8px 8px; border-radius: 6px 20px 6px 6px; text-align: center; }
+#mfd svg { display: block; margin: 0 auto; width: 190px; height: 176px; }
+#mfd svg text { fill: #fff; font: 700 12px Bahnschrift, sans-serif; text-anchor: middle; }
+#tyre { display: inline-block; border: 2px solid #ffd400; border-radius: 12px; padding: 1px 10px; font-size: 12px; font-weight: 700; }
+#tyre.worn { background: #a31515; }
+#tyre.cold { background: #1d4e89; }
+#pit { font-size: 11px; margin-top: 4px; padding: 2px 6px; border-radius: 4px; background: rgba(255, 255, 255, .1); }
+#pit.avail { background: #ffd400; color: #000; }
+#pit.on { background: #ff7a00; color: #000; }
+#damage { color: #ff6b6b; font-weight: 700; font-size: 11px; margin-top: 3px; }
+
+/* conta-giros */
+#dash { right: 14px; bottom: 14px; width: 318px; padding: 8px 10px 10px; border-radius: 22px 6px 6px 6px; }
+#leds { display: flex; justify-content: center; gap: 4px; margin-bottom: 2px; }
+#leds i { width: 13px; height: 9px; border-radius: 2px; background: #2a2f40; }
+#leds i.on:nth-child(-n+5) { background: #2ee66b; box-shadow: 0 0 6px #2ee66b; }
+#leds i.on:nth-child(n+6):nth-child(-n+10) { background: #ff3030; box-shadow: 0 0 6px #ff3030; }
+#leds i.on:nth-child(n+11) { background: #3f7bff; box-shadow: 0 0 6px #3f7bff; }
+.gauges { display: flex; align-items: flex-end; justify-content: center; gap: 10px; }
+#dial { width: 184px; height: 160px; }
+#dial path { fill: none; stroke-width: 11; }
+#dial .track { stroke: rgba(255, 255, 255, .14); }
+#rpm { stroke: #fff; }
+#rpm.high { stroke: #ff3030; }
+#dial text { fill: #fff; text-anchor: middle; font-family: Bahnschrift, sans-serif; font-weight: 700; }
+#gear { font-size: 58px; font-style: italic; }
+#speed { font-size: 30px; }
+.vbar { width: 13px; height: 108px; background: rgba(255, 255, 255, .14); border-radius: 3px; display: flex; flex-direction: column-reverse; overflow: hidden; margin: 0 auto 2px; }
+.vbar i { display: block; height: 0; }
+.col { text-align: center; font-size: 10px; min-width: 24px; }
+#thr { background: #2ee66b; }
+#brk { background: #ff3030; }
+#batt { background: #ffd400; }
+#dash.boosting #batt { background: #c14dff; }
+#dash.harvesting #batt { background: #2ee66b; }
+.tags { display: flex; justify-content: center; gap: 4px; margin-top: 5px; font-size: 10px; font-weight: 700; }
+.tags span { padding: 3px 7px; border-radius: 3px; background: rgba(255, 255, 255, .12); white-space: nowrap; }
+#modes span.on { background: #fff; color: #10131f; }
+#aero.avail { outline: 2px solid #3fd0ff; }
+#aero.x { background: #3fd0ff; color: #000; }
+#boost.on { background: #c14dff; }
+#harvest.on { background: #1f9d5c; }
+#overtake.avail { outline: 2px solid #ffd400; }
+#overtake.on { background: #ffd400; color: #000; }
+
+/* tabela completa de temperaturas (tecla H) */
+#temps { right: 14px; top: 262px; width: 200px; padding: 6px 8px; font-size: 11px; line-height: 1.25; border-radius: 6px; }
+#temps table { width: 100%; border-collapse: collapse; margin: 0; font-size: 11px; }
+#temps td { padding: 0 2px; text-align: right; border-bottom: 1px solid rgba(255, 255, 255, .12); }
+#temps td:first-child { text-align: left; }
+#temps .melted { background: #e10600; color: #fff; }
+
+/* na câmera do piloto tudo encolhe um pouco para não tampar a visão */
+#hud.cockpit > * { zoom: calc(var(--k) * .8); }
+
+/* luzes de largada */
+#lights { position: fixed; left: 50%; top: 20%; transform: translateX(-50%); display: flex; gap: 8px; }
+#lights i { width: 46px; height: 86px; border-radius: 10px; background: #101218; border: 2px solid #2c303d;
+  --lamp: #2a0c0c; background-image: radial-gradient(circle 15px at 50% 27%, var(--lamp) 96%, transparent), radial-gradient(circle 15px at 50% 73%, var(--lamp) 96%, transparent); }
+#lights i.on { --lamp: #ff1e1e; box-shadow: 0 0 20px rgba(255, 30, 30, .55); }
+
+/* temperaturas do resto do carro, ao lado do desenho */
+#parts { position: absolute; left: 254px; bottom: 14px; width: 172px; padding: 6px 8px; border-radius: 6px 14px 6px 6px; font: 600 11px Bahnschrift, sans-serif; color: #fff; }
+#parts div { display: grid; grid-template-columns: 66px 1fr 40px; align-items: center; gap: 5px; line-height: 14px; }
+#parts u { display: block; height: 4px; border-radius: 2px; background: rgba(255,255,255,.14); overflow: hidden; }
+#parts i { display: block; height: 100%; background: #2fbf71; }
+#parts b { text-align: right; }
+#parts .warm i { background: #ffc400; }
+#parts .warm b { color: #ffc400; }
+#parts .hot i { background: #ff3b30; }
+#parts .hot b { color: #ff5a50; }
+#gear.shift, #dial text.shift { fill: #ff3b30; color: #ff3b30; }
