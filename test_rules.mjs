@@ -10,7 +10,8 @@ const base = extra => ({ race: true, length: L, lap: 1, car: car(), others: [], 
 const r = createRules(), ctx = base();
 run(r, ctx, 1);
 assert.equal(r.flag, 'green');
-const leave = () => { ctx.car.offTrack = true; const a = run(r, ctx, 1); ctx.car.offTrack = false; return [...a, ...run(r, ctx, 2)]; };
+const cut = { verdict: true, advantage: true, gain: 0.4 };
+const leave = () => [...stepRules(r, { ...ctx, verdict: cut }, DT), ...run(r, ctx, 2)];
 assert.match(leave()[0].text, /^AVISO 1\/3/);
 assert.match(leave()[0].text, /^AVISO 2\/3/);
 assert.match(leave()[0].text, /PRETA E BRANCA/);
@@ -20,13 +21,14 @@ assert.equal(leave()[0].penalty, 10);
 assert.equal(r.penalty, 15);
 
 const quali = createRules(), q = base({ race: false });
-q.car.offTrack = true;
-const out = () => { q.car.offTrack = true; const a = run(quali, q, 1); q.car.offTrack = false; run(quali, q, 2); return a[0]; };
-assert.match(out().text, /^AVISO 1\/3 · LIMITE DE PISTA · VOLTA ANULADA/);
+const out = () => { const a = stepRules(quali, { ...q, verdict: cut }, DT); run(quali, q, 2); return a[0]; };
+assert.match(out().text, /^AVISO 1\/3 · GANHOU 0\.40 s FORA DA PISTA · VOLTA ANULADA/);
 out();
 assert.match(out().text, /PRETA E BRANCA/);
 assert.match(out().text, /NA CORRIDA SERIA \+5 s/);
 assert(quali.warnings === 4 && quali.penalty === 0);
+
+assert.match(stepRules(createRules(), { ...base(), verdict: { verdict: true, advantage: false, gain: -1 } }, DT)[0].text, /SEM VANTAGEM/);
 
 const p = createRules();
 assert.equal(speeding(p, true).penalty, undefined);

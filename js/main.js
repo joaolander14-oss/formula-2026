@@ -12,6 +12,7 @@ import { buildCar, setupEnvironment, setCarLook, setCompound, setDetail, environ
 import { buildNeon, createEffects } from './neon.js';
 import { BLUR_LEVELS } from './motionblur.js';
 import { createAudio } from './audio.js';
+import { createLimits } from './limits.js';
 import { createCarBatch } from './instancing.js';
 import { createShadows } from './shadows.js';
 import { createClouds } from './clouds.js';
@@ -196,6 +197,7 @@ let team = TEAMS[0], mesh, car, timer;
 let pitRequest = false, nextCompound = 'hard', stops = 0;
 let ersMode = 1, overtakeAsked = false;
 let sausageSeen = 0;
+let limits;
 let state = 'menu', countdown = 0, camMode = 0, aeroOn = false, accumulator = 0;
 
 function setTeam(t) {
@@ -209,6 +211,7 @@ function setTeam(t) {
 }
 
 function reset() {
+  limits ??= createLimits(track);
   car = createCar(track);
   rules = createRules();
   car.visit = createVisit();
@@ -223,6 +226,7 @@ function reset() {
   overtakeAsked = false;
   timer = createTimer();
   timer.best = Number(localStorage.getItem(BEST_KEY)) || null;
+  limits.reset();
   aeroOn = false;
   surface.clear();
   repair();
@@ -909,7 +913,7 @@ function announce(e) {
   }
   hud.say(e.text, e.kind, e.seconds);
 }
-function control(dt) {
+function control(dt, verdict) {
   const L = track.length;
   const rival = race && !race.gone && race.rival.seen ? race.rival : null;
   const others = session ? session.entries.filter(e => !e.player).map(e => ({ id: e.id, s: e.s, v: e.v, dist: e.dist, pit: !!e.pit, done: e.done }))
@@ -918,7 +922,7 @@ function control(dt) {
   const finishing = session ? (session.race ? session.winnerLaps !== null : session.clock >= session.duration)
     : !!race && race.rivalTime !== null && race.time === null;
   for (const e of stepRules(rules, {
-    race: !!(session?.race || race), length: L, lap: timer.lap, car, others, dist: me ? me.dist : progress(timer.lap, car.s, L), finishing, wet: water > 0,
+    race: !!(session?.race || race), length: L, lap: timer.lap, car, others, dist: me ? me.dist : progress(timer.lap, car.s, L), finishing, wet: water > 0, verdict,
   }, dt)) announce(e);
 }
 function showFlag(racing) {
@@ -941,8 +945,12 @@ function simulate(input, seconds) {
     drive(input, STEP);
     wear(input, STEP);
     const best = timer.best;
-    stepTimer(timer, car, track, STEP);
-    control(STEP);
+    // saiu da pista: só pune se ganhar tempo até o ponto final do trecho
+    const seen = limits.step(car, STEP, car.inPit);
+    if (seen?.left) hud.say('SAIU DA PISTA · COMPARANDO ATÉ O PONTO FINAL', 'warn', 2);
+    const verdict = seen?.verdict ? seen : null;
+    stepTimer(timer, car, track, STEP, verdict);
+    control(STEP, verdict);
     if (race) onlineStep(STEP);
     if (!session) {
       if (timer.best !== best) localStorage.setItem(BEST_KEY, timer.best);

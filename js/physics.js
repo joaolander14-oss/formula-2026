@@ -259,10 +259,11 @@ export function createTimer() {
   return { lap: 0, time: 0, last: null, best: null, sector: 0, sectors: [], valid: true, prevS: null, message: '' };
 }
 
-export function stepTimer(t, car, track, dt) {
+// verdict: resultado de js/limits.js; sair da pista só anula a volta se deu vantagem
+export function stepTimer(t, car, track, dt, verdict = null) {
   const s = car.s, L = track.length;
   if (t.lap > 0) t.time += dt;
-  if (car.offTrack && t.lap > 0) t.valid = false;
+  if (verdict?.advantage && t.lap > 0) t.valid = false;
   if (t.prevS !== null) {
     const crossed = t.prevS > L * 0.8 && s < L * 0.2;
     if (crossed) {

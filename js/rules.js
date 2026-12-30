@@ -13,7 +13,7 @@ export const LIMIT = 3;   // o terceiro aviso é o último: depois dele vem puni
 
 export const createRules = () => ({
   warnings: 0, penalty: 0, speeding: 0, flag: null,
-  time: 0, off: 0, on: 9, counted: false, green: 0, black: 0, ignored: 0, wasYellow: false, near: new Map(), debt: null,
+  time: 0, green: 0, black: 0, ignored: 0, wasYellow: false, near: new Map(), debt: null,
 });
 
 // um aviso em qualquer sessão; passando do limite vira tempo somado, que só conta na corrida
@@ -51,19 +51,15 @@ export function stepRules(r, ctx, dt) {
   r.black = Math.max(0, r.black - dt);
   r.green = Math.max(0, r.green - dt);
 
-  // ---------- limite de pista: um aviso por saída ----------
-  if (car.offTrack && !car.inPit) {
-    r.off += dt;
-    r.on = 0;
-    if (!r.counted && r.off > 0.12 && car.v > 8) {
-      r.counted = true;
+  // ---------- limite de pista: só conta se a saída deu vantagem (ver limits.js) ----------
+  if (ctx.verdict) {
+    const v = ctx.verdict;
+    if (!v.advantage) events.push({ text: 'SAIU DA PISTA · SEM VANTAGEM', kind: 'good', seconds: 2.5 });
+    else {
       const voided = !race && ctx.lap > 0;   // no treino e na classificação a volta também não vale
-      events.push(strike(r, voided ? 'LIMITE DE PISTA · VOLTA ANULADA' : 'LIMITE DE PISTA', race));
+      const reason = `GANHOU ${Math.max(0.01, v.gain).toFixed(2)} s FORA DA PISTA`;
+      events.push(strike(r, voided ? `${reason} · VOLTA ANULADA` : reason, race));
     }
-  } else {
-    r.off = 0;
-    r.on += dt;
-    if (r.on > 1) r.counted = false;   // só conta de novo depois de voltar de verdade
   }
 
   // ---------- carros em volta ----------
