@@ -63,7 +63,7 @@ const tyre = (u, v) => {
 };
 
 // pneus de chuva: a lateral do pneu liso, com os sulcos cavados na banda de rodagem
-export const treadNormal = kind => normalMap(1024, 256, (u, v) => tyre(u, v) - 5 * treadGroove(kind, u, v), 1.6);
+export const treadNormal = kind => normalMap(2048, 256, (u, v) => tyre(u, v) - 5 * treadGroove(kind, u, v), 1.6);
 
 // portão de enrolar: lâminas horizontais
 const shutter = (u, v) => Math.sqrt(Math.abs(Math.sin(v * Math.PI * 6)));

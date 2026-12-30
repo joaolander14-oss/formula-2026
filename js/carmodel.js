@@ -554,7 +554,7 @@ export function runDrops(v, dt) {
 const bands = {}, treads = {};
 // intermediário e chuva: sulcos em relevo e escurecidos, um desenho para cada
 function treadMaterial(kind, slick) {
-  const w = 1024, h = 256, data = new Uint8Array(w * h * 4);
+  const w = 2048, h = 256, data = new Uint8Array(w * h * 4);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const c = 255 - 215 * treadGroove(kind, (x + 0.5) / w, (y + 0.5) / h);
     data.set([c, c, c, 255], (y * w + x) * 4);

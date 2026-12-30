@@ -81,7 +81,7 @@ export function createTrackside(scene, track) {
   const strip = canvasTexture(768, 72);
   const caption = new THREE.MeshBasicMaterial({ map: strip.t });
   const screens = [];
-  const spots = [120, ...track.corners.map(([s]) => s - 40)];
+  const spots = [track.street ? 200 : 120, ...track.corners.map(([s]) => s - 40)];
   for (const s of spots) {
     if (screens.some(o => Math.abs(o.s - s) < 700)) continue;
     const curv = bend(s), out = curv > 0 ? 1 : -1;
