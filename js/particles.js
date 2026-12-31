@@ -140,7 +140,7 @@ export function createParticles(scene) {
     const ground = car.y ?? 0;
     const at = (lx, y, lz) => ({ x: car.x + lx * cos + lz * sin, y: ground + y, z: car.z - lx * sin + lz * cos, floor: ground + 0.02 });
     const vel = (keep, side, up) => ({ vx: sin * car.v * keep + cos * side, vy: up, vz: cos * car.v * keep - sin * side });
-    const rear = () => (Math.random() < 0.5 ? -0.77 : 0.77);
+    const rear = () => (Math.random() < 0.5 ? -0.76 : 0.76);
 
     if (wet > 0 && car.v > 15 && !car.offTrack) {
       const power = Math.min(1, (car.v - 15) / 60);
@@ -153,7 +153,7 @@ export function createParticles(scene) {
     if ((locking || car.sliding) && !car.offTrack && car.v > 8) {
       for (let i = count(m, 'smoke', locking ? 110 : 140, dt); i > 0; i--) {
         const front = locking && Math.random() < 0.5;
-        smoke.add({ ...at((front ? Math.sign(spread(1)) * 0.8 : rear()) + spread(0.1), 0.15, front ? 1.4 : -1.75), ...vel(0.6 + spread(0.15), spread(1.5), 0.8 + Math.random()),
+        smoke.add({ ...at((front ? Math.sign(spread(1)) * 0.81 : rear()) + spread(0.1), 0.15, front ? 1.55 : -1.9), ...vel(0.6 + spread(0.15), spread(1.5), 0.8 + Math.random()),
           life: 0.8 + Math.random() * 0.7, size: 0.3, grow: 7, color: [0.82, 0.82, 0.84], alpha: 0.42, drag: 1.4, gravity: -0.6 });
       }
     }
@@ -169,13 +169,13 @@ export function createParticles(scene) {
     const scraping = (car.v > 72 && Math.sin(car.x * 0.11 + car.z * 0.07) > 0.55) || (car.kerb && car.v > 30);
     if (scraping && !car.offTrack) {
       for (let i = count(m, 'spark', 130, dt); i > 0; i--) {
-        sparks.add({ ...at(spread(0.45), 0.08, -1.7), ...vel(0.55 + spread(0.15), spread(5), Math.random() * 3.5),
+        sparks.add({ ...at(spread(0.45), 0.08, -1.9), ...vel(0.55 + spread(0.15), spread(5), Math.random() * 3.5),
           life: 0.25 + Math.random() * 0.45, size: 0.035, color: [9, 4.5 + Math.random() * 2, 1.2], alpha: 1, gravity: 12, drag: 0.8, bounce: 0.45 });
       }
     }
     if (shift && car.v > 20 && decel > 4) {
       for (let i = 0; i < 9 * amount; i++) {
-        flames.add({ ...at(spread(0.04), 0.45 + spread(0.03), -2.25), ...vel(0.9, spread(0.7), spread(0.5)),
+        flames.add({ ...at(spread(0.04), 0.45 + spread(0.03), -2.42), ...vel(0.9, spread(0.7), spread(0.5)),
           life: 0.05 + Math.random() * 0.09, size: 0.22, grow: 1.2, color: i % 3 ? [6, 2.2, 0.4] : [2, 2.6, 6], alpha: 0.9, drag: 6 });
       }
     }

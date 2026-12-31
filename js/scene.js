@@ -75,7 +75,7 @@ export function buildWorld(scene, track, terrain) {
   scene.add(hemi);
 
   // chão: uma malha que acompanha o relevo, um pouco abaixo do asfalto
-  const plane = new THREE.PlaneGeometry(3200, 3200, 300, 300).rotateX(-Math.PI / 2);
+  const plane = new THREE.PlaneGeometry(3200, 3200, 210, 210).rotateX(-Math.PI / 2);
   const vertex = plane.attributes.position;
   for (let i = 0; i < vertex.count; i++) {
     const { y, road } = terrain(vertex.getX(i), vertex.getZ(i));

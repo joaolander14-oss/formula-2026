@@ -192,7 +192,7 @@ export function buildScenery(scene, track, ground, terrain) {
     }
   }
   many(unit, mat(0xffffff), people, { small: true, shadow: false });
-  many(new THREE.SphereGeometry(0.14, 6, 4), mat(0xd9a27c), heads, { small: true, shadow: false });
+  many(new THREE.OctahedronGeometry(0.15), mat(0xd9a27c), heads, { small: true, shadow: false });
 
   // passarelas sobre as retas
   for (const s of track.bridges) {

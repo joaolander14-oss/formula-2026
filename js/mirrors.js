@@ -1,7 +1,7 @@
 // Retrovisores de verdade: uma câmera olha para trás de cada espelho e desenha numa textura.
 import * as THREE from 'three';
 
-const PLACE = { x: 0.52, y: 0.74, z: 0.69 };   // espelho esquerdo (o direito é o mesmo com x negativo)
+const PLACE = { x: 0.58, y: 0.74, z: 0.69 };   // espelho esquerdo (o direito é o mesmo com x negativo)
 
 export function createMirrors(renderer, scene) {
   const list = [1, -1].map(side => {

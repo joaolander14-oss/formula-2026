@@ -39,7 +39,7 @@ function instances(parent, geometry, material, transforms, colors, shadow = fals
 
 // cone com borda irregular, para a copa não parecer um funil liso
 function foliage(radius, height, y) {
-  const g = new THREE.ConeGeometry(radius, height, 14, 3, true);
+  const g = new THREE.ConeGeometry(radius, height, 9, 2, true);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const a = Math.atan2(p.getZ(i), p.getX(i));
@@ -51,7 +51,7 @@ function foliage(radius, height, y) {
 }
 
 function clump(r, x, y, z) {
-  const g = new THREE.IcosahedronGeometry(r, 1);
+  const g = new THREE.IcosahedronGeometry(r, 0);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const k = 1 + 0.14 * Math.sin(p.getX(i) * 4.1 + p.getY(i) * 5.3) + 0.1 * Math.sin(p.getZ(i) * 6.7);
@@ -63,14 +63,16 @@ function clump(r, x, y, z) {
 
 function trees(scene, samples) {
   const spots = [];
-  for (let k = 0; k < 4000 && spots.length < 500; k++) {
+  for (let k = 0; k < 4000 && spots.length < 360; k++) {
     const x = -800 + rnd() * 1900, z = -300 + rnd() * 1350;
     if (samples.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < 32 ** 2)) continue;
+    // árvores longe da pista quase não aparecem na pilotagem: não são criadas
+    if (!samples.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < 260 ** 2)) continue;
     spots.push({ x, z, turn: rnd() * 6.3, scale: 0.7 + rnd() * 0.8 });
   }
   const pines = spots.filter((_, i) => i % 3), leafy = spots.filter((_, i) => i % 3 === 0);
   const leaves = mat(0xffffff, { side: THREE.DoubleSide, roughness: 0.85, normalMap: NORMALS.leaves });
-  const trunk = merge([cyl(0.25, 0.5, 4, 9, 0, 2, 0), cyl(0.08, 0.14, 1.8, 5).rotateZ(0.8).translate(-0.6, 3.6, 0), cyl(0.08, 0.14, 1.8, 5).rotateZ(-0.8).translate(0.6, 3.8, 0)]);
+  const trunk = cyl(0.25, 0.5, 4, 5, 0, 2, 0);
   instances(scene, trunk, mat(0x6b4a2b, { normalMap: NORMALS.bark }), spots, null, false, false);
   const tint = list => list.map(() => new THREE.Color().setHSL(0.27 + rnd() * 0.08, 0.42 + rnd() * 0.15, 0.2 + rnd() * 0.09));
   instances(scene, merge([foliage(3.3, 4, 4.2), foliage(2.6, 3.6, 6.3), foliage(1.9, 3.2, 8.2), foliage(1.1, 2.4, 9.9)]), leaves, pines, tint(pines), false, false);
@@ -80,13 +82,12 @@ function trees(scene, samples) {
 /* ---------- arquibancada (no grupo da largada, +x é a esquerda) ---------- */
 
 function grandstand(group, w) {
-  const steps = [], seats = [], people = [], rails = [], roof = [];
+  const steps = [], people = [], rails = [], roof = [];
   for (let r = 0; r < 6; r++) {
     const x = w + 19 + r * 3, top = 1.2 + r * 1.1;
     steps.push(box(3, top, 120, x, top / 2, 20));
     for (let z = -39; z <= 79; z += 0.8) {
       if (Math.abs((z + 39) % 20 - 10) < 0.9) continue;   // corredores
-      seats.push({ x: x + 0.4, y: top, z });
       if (rnd() < 0.72) people.push({ x: x + 0.3, y: top, z, scale: 0.9 + rnd() * 0.2 });
     }
   }
@@ -97,10 +98,9 @@ function grandstand(group, w) {
   group.add(new THREE.Mesh(merge(rails), mat(0xd5d9e0, { metalness: 0.6, roughness: 0.4 })));
   group.add(new THREE.Mesh(merge(roof), mat(0x39414f, { metalness: 0.5 })));
   group.add(new THREE.Mesh(worldUv(box(13, 0.25, 124, w + 30, 11.1, 20), 3), mat(0x2f5290, { metalness: 0.6, roughness: 0.35, normalMap: NORMALS.corrugated })));
-  instances(group, merge([box(0.45, 0.08, 0.5, 0, 0.3, 0), box(0.08, 0.5, 0.5, 0.24, 0.55, 0)]), mat(0x2f5590), seats);
   const shirts = [0xe63946, 0xffd166, 0x06d6a0, 0x118ab2, 0xf4f4f4, 0xff7b00, 0x8338ec];
   instances(group, merge([new THREE.CapsuleGeometry(0.17, 0.3, 1, 6).translate(0, 0.66, 0), box(0.4, 0.14, 0.3, -0.15, 0.4, 0)]), mat(0xffffff), people, people.map(() => shirts[Math.floor(rnd() * shirts.length)]));
-  instances(group, new THREE.SphereGeometry(0.12, 6, 4).translate(0, 1.07, 0), mat(0xd9a27c), people);
+  instances(group, new THREE.OctahedronGeometry(0.13).translate(0, 1.07, 0), mat(0xd9a27c), people);
 }
 
 /* ---------- boxes (no grupo, -x é a direita do piloto) ---------- */
@@ -132,7 +132,7 @@ function pits(group) {
   add(glass, new THREE.MeshPhysicalMaterial({ color: 0x3a6491, metalness: 0.9, roughness: 0.04, clearcoat: 1 }));
   add(metal, mat(0x6d7482, { metalness: 0.7, roughness: 0.35 }));
   add(lamps, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff1c8).multiplyScalar(3) }));
-  instances(group, new THREE.TorusGeometry(0.25, 0.11, 8, 16).rotateX(Math.PI / 2), physical('rubber', { color: 0x222226 }), tyres);
+  instances(group, new THREE.TorusGeometry(0.25, 0.11, 5, 10).rotateX(Math.PI / 2), physical('rubber', { color: 0x222226 }), tyres);
   const limb = (r, len, x, y, z, tilt = 0) => new THREE.CapsuleGeometry(r, len, 2, 6).rotateX(tilt).translate(x, y, z);
   instances(group, merge([limb(0.11, 0.4, 0, 1, 0), limb(0.06, 0.32, -0.19, 1.02, 0.1, -0.7), limb(0.06, 0.32, 0.19, 1.02, 0.1, -0.7)]), mat(0xffffff), crew, shirts, true);
   instances(group, merge([limb(0.08, 0.5, -0.11, 0.38, 0), limb(0.08, 0.5, 0.11, 0.38, 0), box(0.15, 0.09, 0.28, -0.11, 0.05, 0.05), box(0.15, 0.09, 0.28, 0.11, 0.05, 0.05)]), mat(0x1c1f27), crew, null, true);
@@ -156,7 +156,7 @@ function trackside(scene, track, w, wall) {
       const [x2, z2] = at(q, wall);
       if (clear(x2, z2, wall - 1)) {
         const len = Math.hypot(x2 - x, z2 - z);
-        for (const y of [1.6, 2.1, 2.6]) wires.push({ x: (x + x2) / 2, y, z: (z + z2) / 2, turn: Math.atan2(x2 - x, z2 - z), len, tilt: -Math.atan(p.slope) });
+        for (const y of [2.6]) wires.push({ x: (x + x2) / 2, y, z: (z + z2) / 2, turn: Math.atan2(x2 - x, z2 - z), len, tilt: -Math.atan(p.slope) });
       }
       // barreira de pneus nas curvas fortes, do lado de fora
       if (!track.street && Math.abs(p.curv) > 1 / 130 && i % 4 === 0) {
@@ -193,14 +193,14 @@ function trackside(scene, track, w, wall) {
   }
   if (sausages.length) instances(scene, new THREE.CapsuleGeometry(0.24, 1.3, 4, 10).rotateX(Math.PI / 2).scale(1, 0.75, 1), mat(0xffd000, { roughness: 0.5 }), sausages);
   const steel = mat(0x8b929e, { metalness: 0.6, roughness: 0.45 });
-  instances(scene, merge([cyl(0.05, 0.06, 2, 8, 0, 1, 0), box(0.04, 0.04, 0.5, 0, 2, 0)]), steel, posts);
+  instances(scene, merge([cyl(0.05, 0.06, 2, 4, 0, 1, 0), box(0.04, 0.04, 0.5, 0, 2, 0)]), steel, posts);
   const wire = instances(scene, box(0.015, 0.015, 1), steel, wires);
   const d = new THREE.Object3D();
   wires.forEach((o, i) => {
     d.position.set(o.x, o.y, o.z); d.rotation.set(o.tilt, o.turn, 0, 'YXZ'); d.scale.set(1, 1, o.len); d.updateMatrix();
     wire.setMatrixAt(i, d.matrix);
   });
-  instances(scene, new THREE.TorusGeometry(0.4, 0.17, 6, 12).rotateX(Math.PI / 2), physical('rubber'), tyres, colors);
+  instances(scene, new THREE.TorusGeometry(0.4, 0.17, 4, 9).rotateX(Math.PI / 2), physical('rubber'), tyres, colors);
   const profile = new THREE.CylinderGeometry(0.075, 0.075, 0.85, 6, 1, false, -Math.PI / 2, Math.PI)
     .rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.75, 4);
   instances(scene, profile, physical('paint'), teeth, toothColors);

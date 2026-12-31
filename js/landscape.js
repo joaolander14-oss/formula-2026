@@ -122,7 +122,7 @@ export function buildLandscape(def, scene, track, ground, terrain) {
   const bushShape = merge([ball(0.9, 0, 0.6, 0), ball(0.65, 0.8, 0.45, 0.2), ball(0.6, -0.7, 0.4, -0.3)]);
   const tuftShape = merge([0, 1, 2, 3, 4].map(i => cone(0.07, 0.8, 4, Math.cos(i * 1.3) * 0.25, 0.4, Math.sin(i * 1.3) * 0.25)));
   const trunkShape = cyl(0.18, 0.3, 3, 6, 0, 1.5, 0);
-  const crownShape = merge([ball(2, 0, 4.4, 0, 1), ball(1.4, 1.4, 3.8, 0.4, 1), ball(1.3, -1.3, 4, -0.5, 1), ball(1.2, 0.1, 5.8, 0.2, 1)]);
+  const crownShape = merge([ball(2.15, 0, 4.4, 0), ball(1.5, 1.4, 3.8, 0.4), ball(1.4, -1.3, 4, -0.5), ball(1.3, 0.1, 5.8, 0.2)]);
   const roof = new THREE.CylinderGeometry(0.01, 1, 1, 4).rotateY(Math.PI / 4);   // pirâmide
   const gable = new THREE.CylinderGeometry(1, 1, 1, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2);   // telhado com a cumeeira em x
   const unit = new THREE.BoxGeometry(1, 1, 1);
